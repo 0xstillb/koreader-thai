@@ -1371,6 +1371,14 @@ function ReaderRolling:showEngineProgress(percent)
         return
     end
 
+    if self.ui.opening_progress then
+        if percent then
+            -- The reader still has to finish initializing after crengine's last callback.
+            self.ui:updateOpeningProgress(math.min(99, math.floor(percent * 100 + 0.5)))
+        end
+        return
+    end
+
     if percent then
         local now = time.now()
         if self.engine_progress_update_not_before and now < self.engine_progress_update_not_before then

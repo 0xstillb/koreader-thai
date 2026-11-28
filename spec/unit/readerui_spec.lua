@@ -58,4 +58,28 @@ describe("Readerui module", function()
         new_readerui:closeDocument()
         new_readerui:onClose()
     end)
+    for _, sample in ipairs({ sample_epub, "spec/front/unit/data/tall.pdf" }) do
+        it("should show opening progress before opening " .. sample, function()
+            local open_document = DocumentRegistry.openDocument
+            local progress
+            DocumentRegistry.openDocument = function(registry, file, ...)
+                if file == sample and not progress then
+                    progress = UIManager:getTopmostVisibleWidget()
+                    assert.is_not_nil(progress.progress_label)
+                    assert.are.equal(0, progress.progress_bar.percentage)
+                end
+                return open_document(registry, file, ...)
+            end
+            finally(function()
+                DocumentRegistry.openDocument = open_document
+                if ReaderUI.instance then ReaderUI.instance:onClose() end
+            end)
+
+            ReaderUI:doShowReader(sample)
+            assert.is_not_nil(progress)
+            assert.is_true(progress.progress_bar.percentage >= 0.5)
+            assert.is_false(UIManager:isWidgetShown(progress))
+            assert.are.equal(ReaderUI.instance, UIManager:getTopmostVisibleWidget())
+        end)
+    end
 end)

@@ -26,6 +26,7 @@ local LanguageSupport = require("languagesupport")
 local NetworkListener = require("ui/network/networklistener")
 local Notification = require("ui/widget/notification")
 local PluginLoader = require("pluginloader")
+local ProgressbarDialog = require("ui/widget/progressbardialog")
 local ReaderActivityIndicator = require("apps/reader/modules/readeractivityindicator")
 local ReaderAnnotation = require("apps/reader/modules/readerannotation")
 local ReaderBack = require("apps/reader/modules/readerback")
@@ -333,6 +334,7 @@ function ReaderUI:init()
             if not self.document:loadDocument() then
                 self:dealWithLoadDocumentFailure()
             end
+            self:updateOpeningProgress(50)
             logger.info(string.format("  loading took %.3f seconds", time.to_s(time.since(start_time))))
 
             -- used to read additional settings after the document has been
@@ -709,13 +711,6 @@ function ReaderUI:extendProvider(file, provider, is_provider_forced)
 end
 
 function ReaderUI:showReaderCoroutine(file, provider, seamless)
-    UIManager:show(InfoMessage:new{
-        text = T(_("Opening file '%1'."), BD.filepath(filemanagerutil.abbreviate(file))),
-        timeout = 0.0,
-        invisible = seamless,
-    })
-    -- doShowReader might block for a long time, so force repaint here
-    UIManager:forceRePaint()
     UIManager:nextTick(function()
         logger.dbg("creating coroutine for showing reader")
         local co = coroutine.create(function()
@@ -737,6 +732,29 @@ function ReaderUI:showReaderCoroutine(file, provider, seamless)
 end
 
 function ReaderUI:doShowReader(file, provider, seamless)
+    local progress
+    if not seamless and not UIManager:isInSilentMode() then
+        progress = ProgressbarDialog:new{
+            title = _("Opening book…"),
+            subtitle = BD.filepath(filemanagerutil.abbreviate(file)),
+            progress_max = 100,
+            show_percentage = true,
+            refresh_time_seconds = 0.5,
+            modal = true,
+            dismissable = false,
+        }
+        progress:show()
+        -- Document opening can block the UI loop before it can paint.
+        UIManager:forceRePaint()
+    end
+    local ok, err = xpcall(self.openAndShowReader, debug.traceback, self, file, provider, seamless, progress)
+    if progress and UIManager:isWidgetShown(progress) then
+        progress:close()
+    end
+    if not ok then error(err, 0) end
+end
+
+function ReaderUI:openAndShowReader(file, provider, seamless, progress)
     if seamless then
         UIManager:avoidFlashOnNextRepaint()
     end
@@ -756,15 +774,22 @@ function ReaderUI:doShowReader(file, provider, seamless)
     end
     if document.is_locked then
         logger.info("document is locked")
+        if progress then progress:close() end
         self._coroutine = coroutine.running() or self._coroutine
         self:unlockDocumentWithPassword(document)
         if coroutine.running() then
             local unlock_success = coroutine.yield()
             if not unlock_success then
+                document:close()
                 self:showFileManager(file)
                 return
             end
+            if progress then progress:show() end
         end
+    end
+    -- Paged engines do not expose a continuous loading percentage.
+    if progress and document.info.has_pages then
+        progress:reportProgress(50)
     end
     local start_time = time.now()
     local reader = ReaderUI:new{
@@ -775,7 +800,10 @@ function ReaderUI:doShowReader(file, provider, seamless)
         after_open_callback = self.after_open_callback,
         md5_checksum = self.md5_checksum,
         arc_settings_data = self.arc_settings_data,
+        opening_progress = progress,
     }
+    reader.opening_progress = nil
+    reader.opening_percent = nil
     self.reloading = nil
     self.after_open_callback = nil
     self.md5_checksum = nil
@@ -795,6 +823,13 @@ function ReaderUI:doShowReader(file, provider, seamless)
     end
 
     UIManager:show(reader, seamless and "ui" or "full")
+end
+
+function ReaderUI:updateOpeningProgress(percent)
+    if self.opening_progress and percent > (self.opening_percent or 0) then
+        self.opening_percent = percent
+        self.opening_progress:reportProgress(percent)
+    end
 end
 
 function ReaderUI:unlockDocumentWithPassword(document, try_again)
@@ -908,6 +943,10 @@ function ReaderUI:onCloseWidget()
 end
 
 function ReaderUI:dealWithLoadDocumentFailure()
+    if self.opening_progress then
+        self.opening_progress:close()
+        self.opening_progress = nil
+    end
     -- Sadly, we had to delay loadDocument() to about now, so we only
     -- know now this document is not valid or recognized.
     -- We can't do much more than crash properly here (still better than

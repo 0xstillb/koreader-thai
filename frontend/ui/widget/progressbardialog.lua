@@ -15,6 +15,7 @@ Note: provide at least one of title, subtitle or progress_max
                     reportProgress() should be called with the current
                     progress (value between 0-progress_max) to update the progress bar
                     optional: if `progress_max` is nil, the progress bar will be hidden
+@param show_percentage boolean whether to show the percentage below the progress bar
 @param refresh_time_seconds number refresh time in seconds
 
 -- Attach progress callback and call show()
@@ -51,6 +52,7 @@ local dbg = require("dbg")
 local time = require("ui/time")
 local Input = Device.input
 local Screen = Device.screen
+local T = require("ffi/util").template
 local _ = require("gettext")
 
 local ProgressbarDialog = InputContainer:extend {
@@ -128,6 +130,14 @@ function ProgressbarDialog:init()
             percentage = 0,
         }
         vertical_group[#vertical_group + 1] = self.progress_bar
+        if self.show_percentage then
+            self.progress_label = TextWidget:new{
+                text = T(_("%1%"), 0),
+                face = Font:getFace("smallffont"),
+                max_width = progress_bar_width,
+            }
+            vertical_group[#vertical_group + 1] = self.progress_label
+        end
     end
 
     self[1] = FrameContainer:new {
@@ -180,8 +190,15 @@ function ProgressbarDialog:redrawProgressbarIfNeeded()
 end
 
 function ProgressbarDialog:redrawProgressbar()
-    --UI is not updating during file download so force an update
-    UIManager:setDirty(self, function() return "fast", self.dimen end)
+    if self.progress_label then
+        local percent = math.floor(self.progress_bar.percentage * 100 + 0.5)
+        self.progress_label:setText(T(_("%1%"), percent))
+        self[1][1]:resetLayout()
+    end
+    -- Blocking operations cannot wait for the next UI tick.
+    UIManager:setDirty(self, function()
+        return "fast", self.show_percentage and self[1].dimen or self.dimen
+    end)
     UIManager:forceRePaint()
 end
 
@@ -253,6 +270,7 @@ ProgressbarDialog.onAnyKeyPressed = ProgressbarDialog.onDismiss
 ProgressbarDialog.onTapClose = ProgressbarDialog.onDismiss
 
 function ProgressbarDialog:onHome()
+    if not self.dismissable then return true end
     self._home_pending = true
     self:onDismiss()
     return true

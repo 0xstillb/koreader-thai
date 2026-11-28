@@ -189,16 +189,8 @@ function Device:init()
                     local new_file = android.getIntent()
                     if new_file ~= nil and lfs.attributes(new_file, "mode") == "file" then
                         -- we cannot blit to a window here since we have no focus yet.
-                        local InfoMessage = require("ui/widget/infomessage")
-                        local BD = require("ui/bidi")
-                        UIManager:scheduleIn(0.1, function()
-                            UIManager:show(InfoMessage:new{
-                                text = T(_("Opening file '%1'."), BD.filepath(new_file)),
-                                timeout = 0.0,
-                            })
-                        end)
                         UIManager:scheduleIn(0.2, function()
-                            require("apps/reader/readerui"):doShowReader(new_file)
+                            require("apps/reader/readerui"):showReaderCoroutine(new_file)
                         end)
                     else
                         -- check if we're resuming from importing content.
