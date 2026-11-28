@@ -6,8 +6,7 @@
 > word-segmenter so Thai text wraps on word boundaries instead of breaking
 > mid-word. Primary path is a small CNN ([Deepcut][link-deepcut], ~2 MB,
 > ~98% F1); fallback is [libthai][link-libthai]'s dictionary segmenter.
-> Android ARM64 only; everything else is unchanged from
-> [upstream KOReader][link-koreader-gh].
+> Deepcut is enabled for Android ARM64 and ARM32 builds.
 
 [![AGPL Licence][badge-license]](COPYING)
 [![Latest release][badge-release]][link-gh-releases]
@@ -122,9 +121,9 @@ See the [user guide](http://koreader.rocks/user_guide/) and the
 
 ## Installation (Android only)
 
-This fork ships only an **Android ARM64** APK. For other platforms
-(Kindle, Kobo, PocketBook, Cervantes, reMarkable, Linux), use the
-[upstream KOReader][link-koreader-gh].
+The Android build workflow produces separate APKs for **ARM64**
+(`arm64-v8a`) and **ARM32** (`armeabi-v7a`). ONNX Runtime requires Android
+5.0 or newer. Other targets use libthai for Thai word segmentation.
 
 1. Download the latest APK from the [Releases page][link-gh-releases].
 2. On your Android device, enable **Install unknown apps** for your file
@@ -167,7 +166,7 @@ typographically-tuned body text:
   uses **Sarabun** (a popular Thai book font) and only H1 stays on
   Noto Sans Thai Bold.
 
-**On-device behavior (Android ARM64 fork build):**
+**On-device behavior (Android fork build):**
 1. On first app launch, KOReader auto-seeds bundled Thai assets to:
    - `/storage/emulated/0/koreader/styletweaks/`
    - `/storage/emulated/0/koreader/fonts/`
@@ -196,9 +195,9 @@ Third-party components bundled for Thai:
 - **Thai dictionary data** (`data/thai/thbrk.tri`, ~580 KB) — from the
   Ubuntu `libthai-data` package. [libthai][link-libthai] and
   [libdatrie][link-libdatrie] are LGPL-licensed.
-- **[ONNX Runtime Mobile][link-ort] 1.17.3** (`libonnxruntime.so`,
-  ~3.7 MB, arm64-v8a) — prebuilt from Microsoft's Maven repo, MIT-
-  licensed. Runs the Deepcut CNN on-device.
+- **[ONNX Runtime][link-ort] 1.20.0** (`libonnxruntime.so`) — an MIT-licensed
+  native library from Microsoft's Android package on Maven Central. Each
+  APK includes the library for its own ABI and runs Deepcut on-device.
 
 [badge-license]:https://img.shields.io/github/license/koreader/koreader
 [badge-release]:https://img.shields.io/github/release/captainboto/koreader-thai.svg

@@ -8,8 +8,23 @@ defaults:
     shell: bash
 
 jobs:
-  android-arm64:
+  android:
+    name: Android ${{ matrix.arch }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: android-arm64
+            abi: arm64-v8a
+          - arch: arm32
+            target: android-arm
+            abi: armeabi-v7a
+    env:
+      APK_ARCH: ${{ matrix.arch }}
+      ANDROID_TARGET: ${{ matrix.target }}
+      APK_ABI: ${{ matrix.abi }}
 
     steps:
       - name: Checkout
@@ -52,16 +67,16 @@ jobs:
             's/ac_cv_func_iconv_open=yes/ac_cv_func_iconv_open=yes datrie_cv_langinfo_codeset=yes/' \
             base/thirdparty/libdatrie/CMakeLists.txt
 
-      - name: Build Android ARM64 APK
+      - name: Build Android APK
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
-          ./kodev release android-arm64
+          ./kodev release "${ANDROID_TARGET}"
 
       - name: Sign APK
         run: |
           set -euo pipefail
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
-          unsigned_apk="$(find . -maxdepth 1 -name 'koreader-android-arm64-*.apk' | head -n1)"
+          unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
           test -n "${unsigned_apk}"
           sanitized_apk="${RUNNER_TEMP}/koreader-thai-unsigned-sanitized.apk"
           cp "${unsigned_apk}" "${sanitized_apk}"
@@ -87,15 +102,22 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
-            --out koreader-thai-android-arm64.apk \
+            --out "koreader-thai-android-${APK_ARCH}.apk" \
             "${RUNNER_TEMP}/koreader-thai-aligned.apk"
-          "${build_tools}/apksigner" verify --verbose --print-certs koreader-thai-android-arm64.apk
+          "${build_tools}/apksigner" verify --verbose --print-certs "koreader-thai-android-${APK_ARCH}.apk"
 
-      - name: List APKs
-        run: ls -lh koreader-thai-android-arm64.apk
+      - name: Verify Thai assets and runtime
+        run: |
+          set -euo pipefail
+          apk="koreader-thai-android-${APK_ARCH}.apk"
+          unzip -Z1 "${apk}" | grep -Fx "lib/${APK_ABI}/libonnxruntime.so"
+          unzip -p "${apk}" assets/module/koreader.7z > "${RUNNER_TEMP}/koreader.7z"
+          assets="$(7z l -slt "${RUNNER_TEMP}/koreader.7z")"
+          grep -Fx 'Path = data/thai/deepcut.onnx' <<< "${assets}"
+          grep -Fx 'Path = data/thai/thbrk.tri' <<< "${assets}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: koreader-thai-android-arm64-apk
-          path: koreader-thai-android-arm64.apk
+          name: koreader-thai-android-${{ matrix.arch }}-apk
+          path: koreader-thai-android-${{ matrix.arch }}.apk
