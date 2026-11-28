@@ -136,6 +136,11 @@ The APK is signed with a personal debug keystore (v1 + v2 + v3 schemes)
 
 ## Recommended settings for Thai reading
 
+Large EPUBs can open at the current chapter while the rest of the book is
+laid out in the background. This applies with **Enable partial renderings**
+on, enhanced block rendering, at least 500,000 characters of text, and no
+valid layout cache. Page numbers are estimates until the layout is complete.
+
 The dict-break hook tells crengine *where* it *can* break a Thai line.
 You'll want a couple of typesetting knobs tuned so the result looks right
 in justified text — otherwise a short line with few word boundaries can

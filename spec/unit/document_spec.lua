@@ -142,3 +142,88 @@ describe("crengine Thai justification", function()
         assert.are.same(thai_x, restored_thai_x)
     end)
 end)
+
+describe("EPUB initial partial rendering", function()
+    local Archiver, DocumentRegistry, ReaderRolling
+    local doc, filename, cache_path
+
+    setup(function()
+        require("commonrequire")
+        Archiver = require("ffi/archiver")
+        DocumentRegistry = require("document/documentregistry")
+        ReaderRolling = require("apps/reader/modules/readerrolling")
+    end)
+
+    teardown(function()
+        if doc then doc:close() end
+        if cache_path then os.remove(cache_path) end
+        if filename then os.remove(filename) end
+    end)
+
+    it("should resume a chapter, lay out a bookmark on demand, and reuse the full cache", function()
+        local temp = os.tmpname()
+        os.remove(temp)
+        filename = temp .. ".epub"
+        local archive = Archiver.Writer:new{}
+        assert(archive:open(filename, "epub"))
+        archive:setZipCompression("store") -- Keep it large enough for crengine's disk cache.
+        assert(archive:addFileFromMemory("mimetype", "application/epub+zip"))
+        assert(archive:addFileFromMemory("META-INF/container.xml", [[
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>
+<rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>]]))
+
+        local manifest, spine = {}, {}
+        local paragraph = "<p>" .. string.rep("ภาษาไทย and English text for testing the layout of a long EPUB. ", 24) .. "</p>"
+        for i = 1, 5 do
+            local id = "chapter" .. i
+            local href = id .. ".xhtml"
+            manifest[i] = string.format('<item id="%s" href="%s" media-type="application/xhtml+xml"/>', id, href)
+            spine[i] = string.format('<itemref idref="%s"/>', id)
+            assert(archive:addFileFromMemory(href,
+                '<html xmlns="http://www.w3.org/1999/xhtml" lang="th"><head><title>' .. id .. '</title></head><body>'
+                .. string.rep(paragraph, 88) .. '</body></html>'))
+        end
+        assert(archive:addFileFromMemory("content.opf", [[
+<package version="2.0" unique-identifier="id" xmlns="http://www.idpf.org/2007/opf">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">partial-render-test</dc:identifier>
+<dc:title>Partial render test</dc:title><dc:language>th</dc:language></metadata><manifest>]]
+            .. table.concat(manifest) .. '</manifest><spine>' .. table.concat(spine) .. '</spine></package>'))
+        archive:close()
+
+        local function openBook(resume)
+            doc = assert(DocumentRegistry:openDocument(filename))
+            doc:setupDefaultView()
+            doc:setBlockRenderingFlags(0x03375131) -- Book rendering mode.
+            assert.is_true(doc:loadDocument())
+            ReaderRolling.onPreRenderDocument({ partial_rerendering = true, ui = { document = doc }, xpointer = resume })
+        end
+
+        local resume = "/body[1]/DocFragment[3]/body[1]/p[8]"
+        local bookmark = "/body[1]/DocFragment[5]/body[1]/p[8]"
+        openBook(resume)
+        assert.is_true(doc:isXPointerInDocument(resume))
+        assert.is_true(doc:isXPointerInDocument(bookmark))
+        doc:render()
+        cache_path = doc:getCacheFilePath()
+        assert.is_true(doc:isRerenderingDelayed())
+        assert.are.equal(1, doc:getPartialRerenderingsCount())
+        assert.is_true(doc:getPageFromXPointer(resume) > 1)
+        assert.are.equal(1, doc:getPartialRerenderingsCount())
+
+        assert.is_true(doc:getPageFromXPointer(bookmark) > 1)
+        assert.are.equal(2, doc:getPartialRerenderingsCount())
+        assert.is_true(doc:enablePartialRerendering(false))
+        doc:render()
+        local pages = doc:getPageCount()
+        local bookmark_page = doc:getPageFromXPointer(bookmark)
+        doc:close()
+        doc = nil
+
+        openBook(bookmark)
+        doc:render()
+        assert.is_false(doc:isRerenderingDelayed())
+        assert.is_false(doc:isCacheFileStale())
+        assert.are.equal(pages, doc:getPageCount())
+        assert.are.equal(bookmark_page, doc:getPageFromXPointer(bookmark))
+    end)
+end)
