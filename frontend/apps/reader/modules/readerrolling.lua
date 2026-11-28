@@ -357,10 +357,12 @@ end
 -- Only for books with that many chars of text (smaller ones are quick enough to render fully).
 local INITIAL_PARTIAL_RENDERING_MIN_TEXT = 500000
 
-function ReaderRolling:onPreRenderDocument()
-    if self.partial_rerendering then
-        self.ui.document:setInitialPartialRendering(true, INITIAL_PARTIAL_RENDERING_MIN_TEXT, self.xpointer)
+function ReaderRolling:onPreRenderDocument(config)
+    if not self.partial_rerendering or (not self.xpointer and config:has("last_percent")) then
+        -- A legacy percentage needs the complete layout to restore the reading position.
+        return
     end
+    self.ui.document:setInitialPartialRendering(true, INITIAL_PARTIAL_RENDERING_MIN_TEXT, self.xpointer)
 end
 
 function ReaderRolling:onReaderReady()

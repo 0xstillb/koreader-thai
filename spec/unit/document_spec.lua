@@ -144,13 +144,14 @@ describe("crengine Thai justification", function()
 end)
 
 describe("EPUB initial partial rendering", function()
-    local Archiver, DocumentRegistry, ReaderRolling
+    local Archiver, DocumentRegistry, LuaSettings, ReaderRolling
     local doc, filename, cache_path
 
     setup(function()
         require("commonrequire")
         Archiver = require("ffi/archiver")
         DocumentRegistry = require("document/documentregistry")
+        LuaSettings = require("luasettings")
         ReaderRolling = require("apps/reader/modules/readerrolling")
     end)
 
@@ -195,7 +196,8 @@ describe("EPUB initial partial rendering", function()
             doc:setupDefaultView()
             doc:setBlockRenderingFlags(0x03375131) -- Book rendering mode.
             assert.is_true(doc:loadDocument())
-            ReaderRolling.onPreRenderDocument({ partial_rerendering = true, ui = { document = doc }, xpointer = resume })
+            local rolling = { partial_rerendering = true, ui = { document = doc }, xpointer = resume }
+            ReaderRolling.onPreRenderDocument(rolling, LuaSettings:wrap({}))
         end
 
         local resume = "/body[1]/DocFragment[3]/body[1]/p[8]"
@@ -227,5 +229,12 @@ describe("EPUB initial partial rendering", function()
         assert.is_false(doc:isCacheFileStale())
         assert.are.equal(pages, doc:getPageCount())
         assert.are.equal(bookmark_page, doc:getPageFromXPointer(bookmark))
+    end)
+
+    it("should use full layout for a saved percentage without an XPointer", function()
+        local config = LuaSettings:wrap({ last_percent = 0.50 })
+        local document = { setInitialPartialRendering = spy.new(function() end) }
+        ReaderRolling.onPreRenderDocument({ partial_rerendering = true, ui = { document = document } }, config)
+        assert.spy(document.setInitialPartialRendering).was_not_called()
     end)
 end)
