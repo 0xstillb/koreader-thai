@@ -21,14 +21,14 @@ describe("iReader sleep cover", function()
         return data
     end
 
-    local function request(book)
+    local function request(book, encode_error)
         store:request{
             owner = book,
             key = book,
             getImage = function()
                 return {
-                    writeToFile = function(_, path, format)
-                        assert.are.equal("png", format)
+                    writePNG = function(_, path)
+                        if encode_error then return false, encode_error end
                         write(path, book)
                         return true
                     end,
@@ -123,6 +123,16 @@ describe("iReader sleep cover", function()
         assert.are.equal("first book", read(setup_cover))
         assert.is_nil(lfs.attributes(replacement))
         assert.are.equal(2, broadcasts)
+    end)
+
+    it("keeps the selected cover if the PNG encoder fails", function()
+        request("first book")
+        selected = setup_cover
+        request("second book", "Cannot encode PNG")
+        assert.are.same({ "setup", "error" }, statuses)
+        assert.are.equal("first book", read(setup_cover))
+        assert.are.equal(0, broadcasts)
+        assert.is_nil(store.pending)
     end)
 
     it("publishes the latest queued book after a cover selection completes", function()

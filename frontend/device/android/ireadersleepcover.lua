@@ -142,7 +142,7 @@ end
 
 function SleepCover:publishImage(job, image, setup, previous)
     local function encode(path)
-        assert(image:writeToFile(path, "png"))
+        assert(image:writePNG(path))
     end
     if not previous then
         local mode = lfs.symlinkattributes(setup, "mode")
