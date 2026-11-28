@@ -244,9 +244,19 @@ jobs:
       - name: Dump binaries runtime path & dependencies
         run: make bininfo
 
+      - name: Stage ARM32 API 21 libraries for the ONNX Runtime check
+        if: matrix.target == 'android-arm' && steps.build-restore.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          # The koandroid container keeps only API 18 for ARM32.
+          sysroot="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          destination=build/staging/bincheck/onnx-api21
+          mkdir -p "${destination}"
+          cp -RL "${sysroot}/usr/lib/arm-linux-androideabi/21/." "${destination}/"
+
       - name: Checking binaries for missing dependencies
         if: steps.build-restore.outputs.cache-hit != 'true'
-        run: make bincheck
+        run: make bincheck ${{ matrix.target == 'android-arm' && 'BINCHECK_ONNX_SYSROOT=build/staging/bincheck/onnx-api21' || '' }}
 
       # }}}
 
