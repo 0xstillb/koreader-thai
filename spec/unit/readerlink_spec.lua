@@ -30,18 +30,26 @@ describe("ReaderLink module", function()
             }
         end)
 
-        it("should jump to links", function()
+        local function followLink()
+            local doc = readerui.document
             readerui.rolling:onGotoPage(5)
-            readerui.link:onTap(nil, {pos = {x = 320, y = 190}})
-            assert.is.same(37, readerui.rolling.current_page)
+            local pos = {x = 320, y = 190}
+            local target, source = doc:getLinkFromPosition(pos)
+            assert.is_true(doc:isXPointerInCurrentPage(source))
+            readerui.link:onTap(nil, {pos = pos})
+            assert.is_true(doc:isXPointerInCurrentPage(target))
+            assert.is.same(doc:getPageFromXPointer(target), readerui.rolling.current_page)
+            return source
+        end
+
+        it("should jump to links", function()
+            followLink()
         end)
 
         it("should be able to go back after link jump", function()
-            readerui.rolling:onGotoPage(5)
-            readerui.link:onTap(nil, {pos = {x = 320, y = 190}})
-            assert.is.same(37, readerui.rolling.current_page)
+            local source = followLink()
             readerui.link:onGoBackLink()
-            assert.is.same(5, readerui.rolling.current_page)
+            assert.is_true(readerui.document:isXPointerInCurrentPage(source))
         end)
 
     end)
