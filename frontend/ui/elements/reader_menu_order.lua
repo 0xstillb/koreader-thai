@@ -138,6 +138,7 @@ local order = {
     },
     screen = {
         "screensaver",
+        "ireadersleepcover",
         "coverimage",
         "autodim",
         "----------------------------",

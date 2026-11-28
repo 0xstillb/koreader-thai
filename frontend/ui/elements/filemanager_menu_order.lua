@@ -97,6 +97,7 @@ local order = {
     },
     screen = {
         "screensaver",
+        "ireadersleepcover",
         "autodim",
         "----------------------------",
         "screen_rotation",

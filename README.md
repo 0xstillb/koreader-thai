@@ -134,6 +134,16 @@ The Android build workflow produces separate APKs for **ARM64**
 The APK is signed with a personal debug keystore (v1 + v2 + v3 schemes)
 — installable by sideload, not publishable to Play Store.
 
+## iReader sleep cover
+
+On iReader Android, enable **Screen → Show book cover on iReader sleep screen**
+in KOReader and open a book with a cover. In the iReader system settings, choose
+**Display → Screensaver → Custom**, select `koreader_ireader_cover_setup.png`,
+and use **Fixed** mode. KOReader then updates its selected cover when you change
+books. This depends on the iReader firmware granting the app access to its
+Custom image folder. To use a different sleep image, change it in iReader's
+system settings.
+
 ## Recommended settings for Thai reading
 
 Large EPUBs can open at the current chapter while the rest of the book is
