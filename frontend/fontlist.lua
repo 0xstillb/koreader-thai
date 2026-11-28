@@ -208,6 +208,9 @@ function FontList:getFontList()
     local mark = { cache_dirty = false }
 
     self:_readList(self.fontdir, mark)
+    if lfs.attributes("./fonts-thai", "mode") == "directory" then
+        self:_readList("./fonts-thai", mark)
+    end
     -- multiple paths should be joined with semicolon
     for dir in string.gmatch(getExternalFontDir() or "", "[^;]+") do
         self:_readList(dir, mark)

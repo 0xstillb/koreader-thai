@@ -154,7 +154,7 @@ local function seedAndroidThaiAssets()
         "Sarabun",
     }
     for _, family in ipairs(bundled_font_families) do
-        local src_dir = "fonts/" .. family
+        local src_dir = "fonts-thai/" .. family
         local dst_dir = user_fonts_dir .. "/" .. family
         if lfs.attributes(src_dir, "mode") == "directory" then
             if lfs.attributes(dst_dir, "mode") ~= "directory" then

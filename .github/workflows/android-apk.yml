@@ -108,7 +108,7 @@ jobs:
             "${RUNNER_TEMP}/koreader-thai-aligned.apk"
           "${build_tools}/apksigner" verify --verbose --print-certs "koreader-thai-android-${APK_ARCH}.apk"
 
-      - name: Verify Thai assets and runtime
+      - name: Verify bundled fonts, Thai assets and runtime
         run: |
           set -euo pipefail
           apk="koreader-thai-android-${APK_ARCH}.apk"
@@ -117,6 +117,8 @@ jobs:
           assets="$(7z l -slt "${RUNNER_TEMP}/koreader.7z")"
           grep -Fx 'Path = data/thai/deepcut.onnx' <<< "${assets}"
           grep -Fx 'Path = data/thai/thbrk.tri' <<< "${assets}"
+          grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
+          grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

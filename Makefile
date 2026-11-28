@@ -154,8 +154,9 @@ endif
 	@echo "[*] Install plugins"
 	$(SYMLINK) plugins $(INSTALL_DIR)/koreader/
 	@echo "[*] Install resources"
+	$(SYMLINK) resources/fonts $(INSTALL_DIR)/koreader/fonts
+	$(SYMLINK) fonts-thai $(INSTALL_DIR)/koreader/fonts-thai
 	install -d $(INSTALL_DIR)/koreader/{screenshots,fonts/host,ota}
-	$(SYMLINK) resources/fonts/* fonts-thai/* $(INSTALL_DIR)/koreader/fonts/
 	# Note: the data dir is distinct from the one in base/build/…!
 	@echo "[*] Install data files"
 	! test -L $(INSTALL_DIR)/koreader/data || rm $(INSTALL_DIR)/koreader/data
