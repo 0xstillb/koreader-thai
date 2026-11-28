@@ -69,6 +69,8 @@ jobs:
 
       - name: Build Android APK
         run: |
+          export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-$(dpkg --print-architecture)"
+          export PATH="${JAVA_HOME}/bin:${PATH}"
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
           ./kodev release "${ANDROID_TARGET}"
 
