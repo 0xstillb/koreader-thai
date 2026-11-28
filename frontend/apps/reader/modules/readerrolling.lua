@@ -358,8 +358,9 @@ end
 local INITIAL_PARTIAL_RENDERING_MIN_TEXT = 500000
 
 function ReaderRolling:onPreRenderDocument(config)
-    if not self.partial_rerendering or (not self.xpointer and config:has("last_percent")) then
-        -- A legacy percentage needs the complete layout to restore the reading position.
+    -- A reload must finish the layout even if the background cache cannot be used.
+    -- A legacy percentage also needs the complete layout to restore the reading position.
+    if not self.partial_rerendering or self.ui.reloading or (not self.xpointer and config:has("last_percent")) then
         return
     end
     self.ui.document:setInitialPartialRendering(true, INITIAL_PARTIAL_RENDERING_MIN_TEXT, self.xpointer)

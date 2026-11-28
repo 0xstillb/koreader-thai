@@ -161,7 +161,7 @@ describe("EPUB initial partial rendering", function()
         if filename then os.remove(filename) end
     end)
 
-    it("should resume a chapter, lay out a bookmark on demand, and reuse the full cache", function()
+    it("should resume a chapter, lay out a bookmark on demand, and finish layout on reopening", function()
         local temp = os.tmpname()
         os.remove(temp)
         filename = temp .. ".epub"
@@ -191,9 +191,11 @@ describe("EPUB initial partial rendering", function()
             .. table.concat(manifest) .. '</manifest><spine>' .. table.concat(spine) .. '</spine></package>'))
         archive:close()
 
-        local function openBook(resume)
+        local function openBook(resume, width)
             doc = assert(DocumentRegistry:openDocument(filename))
             doc:setupDefaultView()
+            doc:setViewDimen({ w = width or 600, h = 800 })
+            doc:setFontFace("Sarabun")
             doc:setBlockRenderingFlags(0x03375131) -- Book rendering mode.
             assert.is_true(doc:loadDocument())
             local rolling = { partial_rerendering = true, ui = { document = doc }, xpointer = resume }
@@ -224,17 +226,33 @@ describe("EPUB initial partial rendering", function()
         doc = nil
 
         openBook(bookmark)
+        assert.is_true(doc:hasCacheFile())
         doc:render()
         assert.is_false(doc:isRerenderingDelayed())
-        assert.is_false(doc:isCacheFileStale())
         assert.are.equal(pages, doc:getPageCount())
         assert.are.equal(bookmark_page, doc:getPageFromXPointer(bookmark))
+        doc:close()
+        doc = nil
+
+        -- A different width makes the cached pages unusable and requires a complete render.
+        openBook(bookmark, 520)
+        assert.is_true(doc:hasCacheFile())
+        doc:render()
+        assert.is_false(doc:isRerenderingDelayed())
+        assert.is_true(doc:isCacheFileStale())
     end)
 
     it("should use full layout for a saved percentage without an XPointer", function()
         local config = LuaSettings:wrap({ last_percent = 0.50 })
         local document = { setInitialPartialRendering = spy.new(function() end) }
         ReaderRolling.onPreRenderDocument({ partial_rerendering = true, ui = { document = document } }, config)
+        assert.spy(document.setInitialPartialRendering).was_not_called()
+    end)
+
+    it("should use full layout on a reader reload if it cannot use a cache", function()
+        local document = { setInitialPartialRendering = spy.new(function() end) }
+        ReaderRolling.onPreRenderDocument({ partial_rerendering = true, ui = { document = document, reloading = true } },
+            LuaSettings:wrap({}))
         assert.spy(document.setInitialPartialRendering).was_not_called()
     end)
 end)
