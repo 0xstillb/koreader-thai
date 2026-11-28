@@ -1403,7 +1403,7 @@ end
 
 function CreDocument:setPageMargins(left, top, right, bottom)
     logger.dbg("CreDocument: set page margins", left, top, right, bottom)
-    self._document:setPageMargins(left, top, right, bottom)
+    self._document:setPageMargins(left, top, right, bottom, true) -- apply and save as engine properties
 end
 
 function CreDocument:setBlockRenderingFlags(flags)
