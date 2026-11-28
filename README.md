@@ -143,6 +143,8 @@ stretch spaces too wide. These are the settings I use:
 
 Open a Thai book, then **Top menu → Typeset (A⁺) → Paragraph**:
 
+Enable **Thai Justify** to spread extra space between Thai character clusters on justified lines. Set **Font Kerning** to **best** to use this option.
+
 | Setting | Value | What it does |
 |---|---:|---|
 | **Max word expansion** | **20%** | Cap on how much a single space can stretch when justifying. Higher than the default "more" (15%) so short Thai lines don't look cramped, but still below the "obvious gap" threshold. |
