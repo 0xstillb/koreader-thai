@@ -41,6 +41,7 @@ local ReaderHandMade = require("apps/reader/modules/readerhandmade")
 local ReaderHinting = require("apps/reader/modules/readerhinting")
 local ReaderHighlight = require("apps/reader/modules/readerhighlight")
 local ReaderScrolling = require("apps/reader/modules/readerscrolling")
+local ReaderKeySelection = require("apps/reader/modules/readerkeyselection")
 local ReaderKoptListener = require("apps/reader/modules/readerkoptlistener")
 local ReaderLink = require("apps/reader/modules/readerlink")
 local ReaderMenu = require("apps/reader/modules/readermenu")
@@ -228,6 +229,13 @@ function ReaderUI:init()
         ui = self,
         document = self.document,
     })
+    -- text selection with cursor keys
+    self:registerModule("keyselection", ReaderKeySelection:new{
+        dialog = self.dialog,
+        view = self.view,
+        ui = self,
+        document = self.document,
+    })
     -- screenshot controller
     self:registerModule("screenshot", Screenshoter:new{
         prefix = 'Reader',
@@ -325,7 +333,7 @@ function ReaderUI:init()
             if not self.document:loadDocument() then
                 self:dealWithLoadDocumentFailure()
             end
-            logger.dbg(string.format("  loading took %.3f seconds", time.to_s(time.since(start_time))))
+            logger.info(string.format("  loading took %.3f seconds", time.to_s(time.since(start_time))))
 
             -- used to read additional settings after the document has been
             -- loaded (but not rendered yet)
@@ -333,7 +341,7 @@ function ReaderUI:init()
 
             start_time = time.now()
             self.document:render()
-            logger.dbg(string.format("  rendering took %.3f seconds", time.to_s(time.since(start_time))))
+            logger.info(string.format("  rendering took %.3f seconds", time.to_s(time.since(start_time))))
 
             -- Uncomment to output the built DOM (for debugging)
             -- logger.dbg(self.document:getHTMLFromXPointer(".0", 0x6830))
@@ -542,9 +550,6 @@ function ReaderUI:registerKeyEvents()
     if Device:hasKeys() then
         self.key_events.Home = { { "Home" } }
         self.key_events.Reload = { { "F5" } }
-        if Device:hasDPad() and Device:useDPadAsActionKeys() then
-            self.key_events.StartHighlightIndicator = { { { "Up", "Down" } } }
-        end
     end
 end
 
@@ -761,15 +766,21 @@ function ReaderUI:doShowReader(file, provider, seamless)
             end
         end
     end
+    local start_time = time.now()
     local reader = ReaderUI:new{
         dimen = Screen:getSize(),
         covers_fullscreen = true, -- hint for UIManager:_repaint()
         document = document,
         reloading = self.reloading,
         after_open_callback = self.after_open_callback,
+        md5_checksum = self.md5_checksum,
+        arc_settings_data = self.arc_settings_data,
     }
     self.reloading = nil
     self.after_open_callback = nil
+    self.md5_checksum = nil
+    self.arc_settings_data = nil
+    logger.info(string.format("  opening took %.3f seconds", time.to_s(time.since(start_time))))
 
     Screen:setWindowTitle(reader.doc_props.display_title)
     Device:notifyBookState(reader.doc_props.display_title, document)
@@ -922,6 +933,7 @@ function ReaderUI:dealWithLoadDocumentFailure()
 end
 
 function ReaderUI:onHome()
+    UIManager:setSuspendRepaints(false)
     local file = self.document.file
     self:onClose()
     self:showFileManager(file)
@@ -954,7 +966,7 @@ function ReaderUI:reloadDocument(after_close_callback, seamless, after_open_call
     self:showReader(file, provider, seamless, nil, after_open_callback)
 end
 
-function ReaderUI:switchDocument(new_file, seamless, after_open_callback)
+function ReaderUI:switchDocument(new_file, seamless, after_open_callback, provider, is_provider_forced)
     if not new_file then return end
 
     -- Mimic onShowingReader's refresh optimizations
@@ -966,15 +978,17 @@ function ReaderUI:switchDocument(new_file, seamless, after_open_callback)
     self.highlight:onClose() -- close highlight dialog if any
     self:onClose(false)
 
-    self:showReader(new_file, nil, seamless, nil, after_open_callback)
+    self:showReader(new_file, provider, seamless, is_provider_forced, after_open_callback)
 end
 
 function ReaderUI:onOpenLastDoc()
-    self:switchDocument(self.menu:getPreviousFile())
+    filemanagerutil.openFile(self, self.menu:getPreviousFile())
 end
 
-function ReaderUI:onAnnotationsModified()
-    BookList.setBookInfoCacheProperty(self.document.file, "has_annotations", self.annotation:hasAnnotations())
+function ReaderUI:onAnnotationsModified(items)
+    if items.index_modified then
+        BookList.setBookInfoCacheProperty(self.document.file, "has_annotations", self.annotation:hasAnnotations())
+    end
 end
 
 function ReaderUI:onDocumentRerendered()
@@ -994,6 +1008,37 @@ end
 
 function ReaderUI:getCurrentPage()
     return self.paging and self.paging.current_page or self.document:getCurrentPage()
+end
+
+function ReaderUI:findTextInBookContent(caller, file, search_string)
+    -- Must be called within a subprocess (Trapper).
+    -- Must not be called from modules over Reader to avoid two instances of crengine.
+    logger.dbg("Search in book:", file)
+    local provider = self:extendProvider(file, DocumentRegistry:getProvider(file))
+    local document = DocumentRegistry:openDocument(file, provider)
+    if not document then return false end
+    local loaded, found
+    if document.loadDocument then -- crengine
+        -- We will be half-loading documents and may mess with crengine's state.
+        -- Fortunately, this is run in a subprocess, so we won't be affecting the
+        -- main process's crengine state or any document opened in the main
+        -- process (we furthermore prevent this feature when one is opened).
+        -- To avoid creating half-rendered/invalid cache files, it's best to disable
+        -- crengine saving of such cache files.
+        if not caller.is_cre_cache_disabled then
+            local cre = require("document/credocument"):engineInit()
+            cre.initCache("", 0, true, 40)
+            caller.is_cre_cache_disabled = true
+        end
+        loaded = document:loadDocument()
+    else
+        loaded = true
+    end
+    if loaded then
+        found = document:findText(search_string, 0, 0, not caller.case_sensitive, 1, false, 1)
+    end
+    document:close()
+    return type(found) == "table" and (found.page or found[1]["start"])
 end
 
 return ReaderUI

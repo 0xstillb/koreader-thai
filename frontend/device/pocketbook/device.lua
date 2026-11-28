@@ -25,6 +25,7 @@ local app_name = "koreader.app"
 local PocketBook = Generic:extend{
     model = "PocketBook",
     ota_model = "pocketbook",
+    ota_unpack_dir = "../..",
     isPocketBook = yes,
     hasOTAUpdates = yes,
     hasWifiToggle = yes,
@@ -723,6 +724,15 @@ function PocketBook634K3._fb_init(fb, finfo, vinfo)
     vinfo.bits_per_pixel = 24
 end
 
+-- PocketBook Verta (635)
+local PocketBook635 = PocketBook:extend{
+    model = "PB635",
+    display_dpi = 300,
+    isAlwaysPortrait = yes,
+    hasNaturalLight = yes,
+    ota_model = "pocketbookhf",
+}
+
 -- PocketBook Aqua (640)
 local PocketBook640 = PocketBook:extend{
     model = "PBAqua",
@@ -901,6 +911,14 @@ local PocketBook970 = PocketBook:extend{
     hasNaturalLight = yes,
 }
 
+-- PocketBook InkPad One (1030)
+local PocketBook1030 = PocketBook:extend{
+    model = "PB1030",
+    display_dpi = 226,
+    hasNaturalLight = yes,
+    ota_model = "pocketbookhf",
+}
+
 -- PocketBook InkPad X (1040)
 local PocketBook1040 = PocketBook:extend{
     model = "PB1040",
@@ -969,6 +987,8 @@ elseif codename == "634" then
     return PocketBook634
 elseif codename == "634K3" then
     return PocketBook634K3
+elseif codename == "635" then
+    return PocketBook635
 elseif codename == "640" then
     return PocketBook640
 elseif codename == "641" then
@@ -997,6 +1017,8 @@ elseif codename == "840" or codename == "Reader InkPad" then
     return PocketBook840
 elseif codename == "970" then
     return PocketBook970
+elseif codename == "1030" then
+    return PocketBook1030
 elseif codename == "1040" then
     return PocketBook1040
 elseif codename == "Color Lux" then

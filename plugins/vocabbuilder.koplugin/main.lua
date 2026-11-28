@@ -104,17 +104,13 @@ end
 function MenuDialog:setupPluginMenu()
     local size = Screen:getSize()
     local width = math.floor(size.w * 0.9)
+    local face = Font:getFace("xx_smallinfofont")
 
     -- Switch text translations could be long
-    local temp_text_widget = TextWidget:new{
-        text = _("Auto add new words"),
-        face = Font:getFace("xx_smallinfofont")
-    }
-    local switch_guide_width = temp_text_widget:getSize().w
-    temp_text_widget:setText(_("Save context"))
-    switch_guide_width = math.max(switch_guide_width, temp_text_widget:getSize().w)
+    local w1 = TextWidget.getTextWidth(_("Auto add new words"), face)
+    local w2 = TextWidget.getTextWidth(_("Save context"), face)
+    local switch_guide_width = math.max(w1, w2)
     switch_guide_width = math.min(math.max(switch_guide_width, math.ceil(width*0.39)), math.ceil(width*0.61))
-    temp_text_widget:free()
 
     local switch_width = width - switch_guide_width - Size.padding.fullscreen - Size.padding.default
 
@@ -241,7 +237,7 @@ function MenuDialog:setupPluginMenu()
                     callback = function()
                         UIManager:close(self.sync_dialogue)
                         UIManager:close(self)
-                        self.vocabbuilder.vocabbuilder:onSyncVocabBuilder()
+                        self.vocabbuilder.vocabbuilder:onSyncVocabBuilder(true)
                     end,
                 },
             },
@@ -302,7 +298,7 @@ function MenuDialog:setupPluginMenu()
                         dimen = Geom:new{w = switch_guide_width, h = switch:getSize().h },
                         TextWidget:new{
                             text = _("Auto add new words"),
-                            face = Font:getFace("xx_smallinfofont"),
+                            face = face,
                             max_width = switch_guide_width
                         }
                     },
@@ -315,7 +311,7 @@ function MenuDialog:setupPluginMenu()
                         dimen = Geom:new{w = switch_guide_width, h = switch:getSize().h},
                         TextWidget:new{
                             text = _("Save context"),
-                            face = Font:getFace("xx_smallinfofont"),
+                            face = face,
                             max_width = switch_guide_width
                         }
                     },
@@ -499,7 +495,13 @@ function WordInfoDialog:init()
     self.layout = {}
     if self.dismissable then
         if Device:hasKeys() then
-            self.key_events.Close = { { Device.input.group.Back } }
+            local back_group = util.tableDeepCopy(Device.input.group.Back)
+            if Device:hasFewKeys() then
+                table.insert(back_group, "Left")
+            else
+                table.insert(back_group, "Menu")
+            end
+            self.key_events.Close = { { back_group } }
         end
         if Device:isTouchDevice() then
             self.ges_events.Tap = {
@@ -517,13 +519,7 @@ function WordInfoDialog:init()
     end
 
     if not word_info_dialog_width then
-        local temp_text = TextWidget:new{
-            text = self.dates,
-            padding = Size.padding.fullscreen,
-            face = Font:getFace("cfont", 14)
-        }
-        local dates_width = temp_text:getSize().w
-        temp_text:free()
+        local dates_width = TextWidget.getTextWidth(self.dates, Font:getFace("cfont", 14), nil, Size.padding.fullscreen)
         local screen_width = math.min(Screen:getWidth(), Screen:getHeight())
         word_info_dialog_width = math.floor(math.max(screen_width * 0.6, math.min(screen_width * 0.8, dates_width)))
     end
@@ -543,17 +539,18 @@ function WordInfoDialog:init()
         end
     }
 
-    local cancel_button = {
-        text = _("Cancel"),
-        callback = function()
-            UIManager:close(self)
-        end
-    }
-
     local forgot_button = {
         text = _("Forgot"),
         callback = function()
             self.forgot_callback()
+            UIManager:close(self)
+        end
+    }
+
+    local got_it_button = {
+        text = _("Got it"),
+        callback = function()
+            self.got_it_callback()
             UIManager:close(self)
         end
     }
@@ -566,7 +563,7 @@ function WordInfoDialog:init()
         end
     }
 
-    local buttons = self.update_callback and {{cancel_button, forgot_button, update_button}} or {{reset_button, remove_button}}
+    local buttons = self.update_callback and {{got_it_button, forgot_button, update_button}} or {{reset_button, remove_button}}
     if self.vocabbuilder and self.vocabbuilder.item.last_due_time then
         table.insert(buttons, {{
             text = _("Undo study status"),
@@ -614,7 +611,9 @@ function WordInfoDialog:init()
     }
 
     table.insert(self.layout, {copy_button})
-    table.insert(self.layout, {self.book_title_button})
+    if self.vocabbuilder then
+        table.insert(self.layout, {self.book_title_button})
+    end
     self:mergeLayoutInVertical(focus_button)
 
     local has_context = self.prev_context or self.next_context
@@ -768,8 +767,8 @@ local VocabItemWidget = InputContainer:extend{
 
 local point_widget_height = point_widget:getSize().h
 local point_widget_width = point_widget:getSize().w
-local word_height = TextWidget:new{text = " ", face = word_face}:getSize().h
-local subtitle_height = TextWidget:new{text = " ", face = subtitle_face}:getSize().h
+local word_height = TextWidget.getTextHeight(" ", word_face)
+local subtitle_height = TextWidget.getTextHeight(" ", subtitle_face)
 
 
 function VocabItemWidget:init()
@@ -1441,7 +1440,7 @@ function VocabularyBuilderWidget:refreshFooter()
         margin = 0,
         show_parent = self,
         callback = function()
-            self.vocabbuilder:onSyncVocabBuilder()
+            self.vocabbuilder:onSyncVocabBuilder(true)
         end
     }
     self.footer_sync.label_widget.fgcolor = Blitbuffer.COLOR_GRAY_3
@@ -2064,7 +2063,7 @@ function VocabBuilder:onDispatcherRegisterActions()
     Dispatcher:registerAction("show_vocab_builder",
         {category="none", event="ShowVocabBuilder", title=_("Open vocabulary builder"), general=true})
     Dispatcher:registerAction("sync_vocab_builder",
-        {category="none", event="SyncVocabBuilder", title=_("Sync vocabulary builder"), general=true, separator=true})
+        {category="none", event="SyncVocabBuilder", arg=true, title=_("Sync vocabulary builder"), general=true, separator=true})
 end
 
 function VocabBuilder:onShowVocabBuilder()
@@ -2077,12 +2076,23 @@ function VocabBuilder:onShowVocabBuilder()
     return true
 end
 
-function VocabBuilder:onSyncVocabBuilder()
+-- `interactive` marks a sync the user asked for: the sync buttons and the Dispatcher action both
+-- pass it. A plugin driving a periodic sync sends the bare event and gets a silent one, leaving the
+-- page the user is reading alone. Same flag as KOSync:updateProgress.
+function VocabBuilder:onSyncVocabBuilder(interactive)
     if settings.server and self.ui.cloudstorage then
         if self.widget then
             DB:batchUpdateItems(self.widget.item_table)
         end
-        self.ui.cloudstorage:sync(settings.server, DB.path, DB.onSync, false)
+        if not DB.walCheckpoint() then
+            if interactive then
+                UIManager:show(InfoMessage:new{
+                    text = _("Vocabulary builder database is busy"),
+                })
+            end
+            return true
+        end
+        self.ui.cloudstorage:sync(settings.server, DB.path, DB.onSync, not interactive)
         if self.widget then
             self.widget:reloadItems()
         end
@@ -2128,6 +2138,10 @@ function VocabBuilder:onWordLookedUp(word, title, is_manual)
             update_callback = update,
             forgot_callback = function()
                 DB:gotOrForgot(item, false)
+                DB:batchUpdateItems({ item })
+            end,
+            got_it_callback = function()
+                DB:gotOrForgot(item, true)
                 DB:batchUpdateItems({ item })
             end,
         }

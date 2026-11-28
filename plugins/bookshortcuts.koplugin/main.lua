@@ -48,7 +48,7 @@ function BookShortcuts:onBookShortcut(path)
                     self.ui.file_chooser:changeToPath(path)
                 else -- called from Reader
                     self.ui:onClose()
-                    self.ui:showFileManager(path)
+                    self.ui:showFileManager(path .. "/")
                 end
             else
                 local real_path = ffiUtil.realpath(path)
@@ -112,7 +112,7 @@ end
 
 function BookShortcuts:getSubMenuItems()
     local FM_text = _("file browser")
-    local last_text = _("last book")
+    local last_text = _("most recent document")
 
     local sub_item_table = {
         {

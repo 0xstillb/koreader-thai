@@ -339,7 +339,13 @@ function DictQuickLookup:init()
         title = self.displaydictname,
         with_bottom_line = true,
         bottom_v_padding = 0, -- padding handled below
-        close_callback = function() self:onClose() end,
+        close_callback = function()
+            if self.in_definition_search then
+                self:endFindInDefinition()
+                return true
+            end
+            self:onClose()
+        end,
         close_hold_callback = function() self:onHoldClose() end,
         -- visual hint: title left aligned for dict, centered for Wikipedia
         align = self.is_wiki and "center" or "left",
@@ -672,6 +678,7 @@ function DictQuickLookup:registerKeyEvents()
             local modifier = Device:hasScreenKB() and "ScreenKB" or "Shift"
             self.key_events.ChangeToPrevDict = { { modifier, Input.group.PgBack } }
             self.key_events.ChangeToNextDict = { { modifier, Input.group.PgFwd } }
+            self.key_events.HoldClose = { { modifier, "Back" } }
             self.key_events.SetTemporaryLargeWindowMode = { { modifier, "Home" } }
             self.key_events.TextSelectorModifierPress = { { modifier, "Press" } }
             self.key_events.StartOrUpTextSelectorIndicator   = { { modifier, "Up" },   event = "StartOrMoveTextSelectorIndicator", args = { 0, -1, true } }
@@ -687,8 +694,8 @@ function DictQuickLookup:registerKeyEvents()
                     self.key_events.LookupInputWord = { { Device:hasSymKey() and "Del" or "Backspace" }, args = self.word .." " }
                 end
             else
-                -- same case as hasKeyboard
-                self.key_events.LookupInputWord = { { "ScreenKB", "Back" }, args = self.word .." " }
+                -- single key press of the modifier key ScreenKB
+                self.key_events.LookupInputWord = { { "ScreenKBPress" }, args = self.word }
             end
         end
         if Device:hasDPad() then
@@ -702,6 +709,7 @@ function DictQuickLookup:registerKeyEvents()
         end
     end
 end
+DictQuickLookup.onPhysicalKeyboardConnected = DictQuickLookup.registerKeyEvents
 
 -- Whether currently DictQuickLookup is working without a document.
 function DictQuickLookup:isDocless()
@@ -902,6 +910,18 @@ function DictQuickLookup:_getButtonPool()
                     self.ui:handleEvent(Event:new("HighlightSearch"))
                     self:onClose(true) -- don't unhighlight (or we might erase a search hit)
                 end
+            end,
+        },
+        copy = {
+            id = "copy",
+            text = C_("Text", "Copy"),
+            enabled = Device:hasClipboard(),
+            callback = function()
+                Device.input.setClipboardText(util.cleanupSelectedText(self.word))
+                local Notification = require("ui/widget/notification")
+                UIManager:show(Notification:new{
+                    text = _("Selection copied to clipboard."),
+                })
             end,
         },
         text_selection = {
@@ -1232,10 +1252,10 @@ function DictQuickLookup:_instantiateScrollWidget()
             image_alt_face = self.image_alt_face,
             images = self.images,
             highlight_text_selection = true,
-            -- on_clear_search = function()
-            --     self.in_definition_search = false
-            --     self.stw_widget:setTapScrollEnabled(true)
-            -- end,
+            on_clear_search = function()
+                self.in_definition_search = false
+                self.stw_widget:setTapScrollEnabled(true)
+            end,
             -- We need to override the widget's paintTo method to draw our indicator
             paintTo = self.allow_key_text_selection and function(widget, bb, x, y)
                 -- Call original paintTo from ScrollTextWidget
@@ -1643,10 +1663,7 @@ end
 
 function DictQuickLookup:onCloseWithKeys(no_clear)
     if self.in_definition_search then
-        local _, content_widget = self:_getScrollAndContentWidgets()
-        if content_widget and content_widget.clearSearch then
-            content_widget:clearSearch(true)
-        end
+        self:endFindInDefinition()
         return true
     end
     if self.allow_key_text_selection and self.nt_text_selector_indicator then
@@ -1769,6 +1786,16 @@ function DictQuickLookup:findInDefinitionNextOrPreviousPage(direction)
     return false
 end
 
+function DictQuickLookup:endFindInDefinition(content_widget)
+    if not content_widget then
+        local dummy
+        dummy, content_widget = self:_getScrollAndContentWidgets()
+    end
+    if content_widget and content_widget.clearSearch then
+        content_widget:clearSearch(true)
+    end
+end
+
 function DictQuickLookup:searchInDefinition(text)
     if not text then return end
 
@@ -1790,7 +1817,7 @@ function DictQuickLookup:searchInDefinition(text)
             timeout = 2,
         })
         if self.in_definition_search then
-            content_widget:clearSearch(true)
+            self:endFindInDefinition(content_widget)
         end
     end
 end
@@ -1799,11 +1826,14 @@ function DictQuickLookup:onLookupInputWord(hint, ev)
     if self.allow_key_text_selection and self.nt_text_selector_indicator then
         self:onStopTextSelectorIndicator(true)
     end
+    local key_pressed = ev and ev.key
+    if key_pressed and ev.key == " " then
+        return self:lookupInputWord()
+    end
+    -- we want to exclude NT kindles with keyboards, which already do this by magic
+    local has_keyboard = Device:hasKeyboard() and not Device:hasSymKey()
     -- Key-event path: open dialog now, then inject key during next tick.
-    if Device:isSDL() and not hint and ev and ev.key then
-        if ev.key == " " then
-            return self:lookupInputWord()
-        end
+    if has_keyboard and not hint and key_pressed then
         local k = tostring(ev.key)
         local is_shift = ev.modifiers and ev.modifiers.Shift
         local letter = is_shift and k or k:lower()
@@ -1816,10 +1846,28 @@ function DictQuickLookup:onLookupInputWord(hint, ev)
         return true
     end
     self:lookupInputWord(hint)
+    -- We don't really want to return here, so events can propagate and letters
+    -- can be injected into the input dialog. But on a kindle 4, said propagation
+    -- will mess with the virtual keyboard, it'll show it when don't want it, and
+    -- hide it when we do. So, we return true to avoid that.
+    if Device:hasScreenKB() then return true end
 end
 
 function DictQuickLookup:lookupInputWord(hint)
     local buttons = {
+        {
+            {
+                text = _("Find in definition"),
+                callback = function()
+                    local text = self.input_dialog:getInputText()
+                    if text ~= "" and not text:match("^%s*$") then
+                        UIManager:close(self.input_dialog)
+                        self:searchInDefinition(text)
+                    end
+                end,
+            },
+            -- 'Search with preset' will be inserted here
+        },
         {
             {
                 text = _("Translate"),
@@ -1846,22 +1894,6 @@ function DictQuickLookup:lookupInputWord(hint)
         },
         {
             {
-                text = _("Find in definition"),
-                enabled_func = function()
-                    return self.is_html and self.shw_widget
-                end,
-                callback = function()
-                    local text = self.input_dialog:getInputText()
-                    if text ~= "" and not text:match("^%s*$") then
-                        UIManager:close(self.input_dialog)
-                        self:searchInDefinition(text)
-                    end
-                end,
-            },
-            -- 'Search with preset' will be inserted here
-        },
-        {
-            {
                 text = _("Cancel"),
                 id = "close",
                 callback = function()
@@ -1884,7 +1916,7 @@ function DictQuickLookup:lookupInputWord(hint)
     }
     local preset_names = Presets.getPresets(self.ui.dictionary.preset_obj)
     if preset_names and #preset_names > 0 then
-        table.insert(buttons[2], {
+        table.insert(buttons[1], {
             text = _("Search with preset"),
             callback = function()
                 local text = self.input_dialog:getInputText()
