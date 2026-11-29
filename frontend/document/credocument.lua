@@ -77,7 +77,7 @@ local CreDocument = Document:extend{
     last_linear_page = nil,
 }
 
-function CreDocument.cacheInit()
+function CreDocument.cacheInit(use_deepcut)
     -- remove legacy cr3cache directory
     if lfs.attributes("./cr3cache", "mode") == "directory" then
         os.execute("rm -r ./cr3cache")
@@ -97,6 +97,10 @@ function CreDocument.cacheInit()
     if lfs.attributes(cache_dir, "mode") ~= "directory" and not lfs.mkdir(cache_dir) then
         cache_dir = DataStorage:getDataDir() .. "/cache/cr3cache"
     end
+    if not use_deepcut then
+        -- Different word boundaries can change pagination for the same book and font settings.
+        cache_dir = cache_dir .. "/libthai"
+    end
     cre.initCache(cache_dir,
         (G_reader_settings:readSetting("cre_disk_cache_max_size") or default_cre_disk_cache_max_size)*1024*1024,
         G_reader_settings:nilOrTrue("cre_compress_cached_data"),
@@ -106,6 +110,7 @@ end
 function CreDocument:engineInit()
     if not engine_initialized then
         cre = require("libs/libkoreader-cre")
+        local use_deepcut = G_reader_settings:nilOrTrue("use_deepcut")
 
         -- When forking to execute any stuff in a sub-process,
         -- as that stuff may not care about properly closing
@@ -116,7 +121,7 @@ function CreDocument:engineInit()
         end)
 
         -- initialize cache
-        CreDocument.cacheInit()
+        CreDocument.cacheInit(use_deepcut)
 
         -- initialize hyph dictionaries
         cre.initHyphDict("./data/hyph/")
@@ -147,8 +152,9 @@ function CreDocument:engineInit()
         -- pcall so a missing posix setenv cdef cannot prevent crengine from
         -- initialising on platforms where the Thai path is never taken.
         pcall(function() C.setenv("LIBTHAI_DICTDIR", thai_dir, 1) end)
-        pcall(function() C.setenv("DEEPCUT_MODEL_PATH", deepcut_model, 1) end)
-        logger.dbg("Thai segmenter assets:", thai_dir, deepcut_model)
+        -- crengine uses libthai when the model path is empty.
+        pcall(function() C.setenv("DEEPCUT_MODEL_PATH", use_deepcut and deepcut_model or "", 1) end)
+        logger.info("Thai word segmentation:", use_deepcut and "Deepcut with libthai fallback" or "libthai only")
 
         -- we need to initialize the CRE font list
         local fonts = FontList:getFontList()

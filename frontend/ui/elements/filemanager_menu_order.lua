@@ -46,6 +46,7 @@ local order = {
         "document_metadata_arc",
         "document_end_action",
         "language_support",
+        "use_deepcut",
     },
     device = {
         "keyboard_layout",
