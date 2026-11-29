@@ -343,7 +343,9 @@ function ReaderUI:init()
 
             start_time = time.now()
             self.document:render()
-            logger.info(string.format("  rendering took %.3f seconds", time.to_s(time.since(start_time))))
+            local elapsed = time.to_s(time.since(start_time))
+            local partial = self.document:isRerenderingDelayed()
+            logger.info(string.format("  %s took %.3f seconds", partial and "initial partial layout" or "document layout", elapsed))
 
             -- Uncomment to output the built DOM (for debugging)
             -- logger.dbg(self.document:getHTMLFromXPointer(".0", 0x6830))
@@ -983,7 +985,7 @@ function ReaderUI:onReload()
     self:reloadDocument()
 end
 
-function ReaderUI:reloadDocument(after_close_callback, seamless, after_open_callback)
+function ReaderUI:reloadDocument(after_close_callback, seamless, after_open_callback, defer_reopen)
     local file = self.document.file
     local provider = getmetatable(self.document).__index
 
@@ -1001,8 +1003,15 @@ function ReaderUI:reloadDocument(after_close_callback, seamless, after_open_call
         after_close_callback(file, provider)
     end
 
-    self.reloading = true
-    self:showReader(file, provider, seamless, nil, after_open_callback)
+    local function reopen(cache_ready)
+        self.reloading = true
+        self:showReader(file, provider, seamless and cache_ready ~= false, nil, after_open_callback)
+    end
+    if defer_reopen then
+        defer_reopen(reopen)
+    else
+        reopen()
+    end
 end
 
 function ReaderUI:switchDocument(new_file, seamless, after_open_callback, provider, is_provider_forced)

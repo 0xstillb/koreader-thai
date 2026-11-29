@@ -1,0 +1,85 @@
+<p align="center">
+  <a href="https://koreader.rocks/"><img src="https://raw.githubusercontent.com/koreader/koreader.github.io/master/koreader-logo.png" alt="KOReader" width="104"></a>
+</p>
+
+<h1 align="center">KOReader Thai</h1>
+
+<p align="center"><strong>อ่านภาษาไทยได้ลื่นตา มีพื้นที่ให้เรื่องราว</strong><br>
+KOReader สำหรับเครื่องอ่าน Android พร้อมการจัดหน้าที่เข้าใจภาษาไทยและเครื่องมือสำหรับหนังสือเล่มใหญ่</p>
+
+<p align="center">
+  <a href="https://github.com/0xstillb/koreader-thai/releases/latest"><img src="https://img.shields.io/badge/ดาวน์โหลด-Android%20APK-496b68?style=for-the-badge" alt="ดาวน์โหลด APK ล่าสุด"></a>
+  &nbsp;
+  <a href="README.md"><img src="https://img.shields.io/badge/English-Read%20here-8b6d46?style=for-the-badge" alt="Read in English"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/v/release/0xstillb/koreader-thai?label=รุ่นล่าสุด&color=496b68" alt="รุ่นล่าสุด">
+  <img src="https://img.shields.io/badge/Android-ARM32%20%7C%20ARM64-496b68" alt="Android ARM32 และ ARM64">
+  <img src="https://img.shields.io/badge/ไฟล์-EPUB%20%7C%20PDF%20%7C%20อื่นๆ-8b6d46" alt="รองรับหลายรูปแบบไฟล์">
+</p>
+
+---
+
+## ออกแบบมาเพื่ออ่านหนังสือภาษาไทย
+
+นิยายภาษาไทยควรจัดบรรทัดให้อ่านต่อเนื่องได้อย่างเป็นธรรมชาติ KOReader Thai เพิ่มการตัดบรรทัดตามคำ การจัดข้อความไทยชิดขอบ และช่วยให้เห็นตำแหน่งที่กำลังอ่านใน EPUB เล่มใหญ่มากได้ก่อนจัดหน้าทั้งเล่มเสร็จ ทั้งหมดนี้อยู่ในประสบการณ์การอ่านที่คุ้นเคยของ KOReader
+
+เปิด EPUB หรือ PDF แล้วเริ่มอ่านได้ ส่วนหนังสือที่ใช้เวลาจัดหน้า ระบบจะแสดงความคืบหน้าระหว่างทำงานเบื้องหลัง
+
+## รายละเอียดที่ช่วยให้อ่านต่อได้ยาวๆ
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><h3>ตัดบรรทัดภาษาไทยให้อ่านเป็นคำ</h3><p>พจนานุกรมภาษาไทยที่รวมมากับแอปช่วยกำหนดจุดขึ้นบรรทัดในหนังสือที่จัดหน้าใหม่ได้ พร้อมคำเสริมและรูปสะกดที่พบบ่อยในนิยายกำลังภายใน นิยายเทพเซียน นิยายจีนย้อนยุค และนิยายแปลญี่ปุ่น</p></td>
+    <td width="50%" valign="top"><h3>เห็นหน้าที่อ่านก่อนใน EPUB เล่มใหญ่</h3><p>เมื่อ partial rendering ใช้ได้ ระบบจะแสดงตำแหน่งอ่านปัจจุบันก่อน แล้วจัดหน้าส่วนที่เหลือต่อเบื้องหลังพร้อมแถบความคืบหน้า จำนวนหน้าอาจยังเป็นค่าประมาณจนกว่าจะจัดหน้าเสร็จ</p></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><h3>จัดข้อความไทยชิดขอบให้อ่านสบายขึ้น</h3><p>Thai Justify กระจายช่องว่างส่วนเกินไปตามกลุ่มตัวอักษรไทยในบรรทัดที่จัดชิดขอบ ออกแบบให้เหมาะกับภาษาไทยที่ไม่ได้เว้นวรรคคั่นทุกคำ</p></td>
+    <td width="50%" valign="top"><h3>ดูข้อมูลชุดหนังสือได้ใน Library</h3><p>เมื่อมี metadata ฝังอยู่ในไฟล์ ระบบสามารถแสดงชื่อชุดหนังสือ ลำดับในชุด และภาษาใน file manager ของ KOReader</p></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><h3>ใช้ปกหนังสือบนหน้าจอพัก iReader</h3><p>แสดงปกเล่มที่กำลังอ่านบนเครื่อง iReader ที่รองรับ และปรับภาพให้เต็มพื้นที่โดยคงสัดส่วนปกไว้</p></td>
+    <td width="50%" valign="top"><h3>รองรับหนังสือและเครื่องอ่านหลายแบบ</h3><p>อ่าน EPUB ที่จัดหน้าใหม่ได้และ PDF แบบคงหน้า รวมถึงรูปแบบอื่นที่ KOReader รองรับ มี APK สำหรับ Android ทั้ง ARM64 และ ARM32</p></td>
+  </tr>
+</table>
+
+## เริ่มอ่านได้เลย
+
+1. เปิดหน้า [รุ่นล่าสุด](https://github.com/0xstillb/koreader-thai/releases/latest)
+2. เลือก APK ให้ตรงกับสถาปัตยกรรมของเครื่อง:
+
+   | สถาปัตยกรรม | APK |
+   |---|---|
+   | ARM64 (`arm64-v8a`) | `koreader-thai-android-arm64.apk` |
+   | ARM32 (`armeabi-v7a`) | `koreader-thai-android-arm32.apk` |
+
+3. ติดตั้ง APK บน Android หากระบบแจ้งว่าลายเซ็นไม่ตรงกับรุ่นเก่า ให้สำรองข้อมูลการอ่าน แล้วถอนรุ่นเก่าก่อนติดตั้งรุ่นนี้
+
+APK นี้ติดตั้งแบบ sideload และไม่ได้เผยแพร่ผ่าน Play Store
+
+## ตั้งค่าการจัดหน้าไทย
+
+เปิดหนังสือภาษาไทย แล้วไปที่ **Top menu → Typeset (A⁺) → Paragraph** เปิด **Thai Justify** และตั้ง **Font Kerning** เป็น **best**
+
+| การตั้งค่า | ค่าเริ่มต้นที่แนะนำ |
+|---|---:|
+| Max word expansion | 20% |
+| Word spacing — scaling | 95% |
+| Word spacing — reduction | 75% |
+
+ค่านี้เป็นจุดเริ่มต้นสำหรับข้อความไทยที่จัดชิดขอบ สามารถปรับให้เหมาะกับแต่ละเล่มและหน้าจอได้
+
+## ตั้งค่าปกพักหน้าจอ iReader
+
+ใน KOReader เปิด **Screen → Show book cover on iReader sleep screen** แล้วเปิดหนังสือที่มีปก จากนั้นไปที่การตั้งค่า iReader เลือก **Display → Screensaver → Custom** เลือกไฟล์ `koreader_ireader_cover_setup.png` และตั้งโหมดเป็น **Fixed** เฟิร์มแวร์ iReader ต้องอนุญาตให้ KOReader เขียนไฟล์ในโฟลเดอร์ภาพพักหน้าจอแบบกำหนดเอง
+
+## เกี่ยวกับ EPUB เล่มใหญ่
+
+เมื่อเปิดหนังสือเล่มใหญ่ที่ยังไม่มีแคชการจัดหน้าที่ใช้ได้ partial rendering อาจแสดงตำแหน่งอ่านปัจจุบันก่อนการจัดหน้าทั้งเล่มเสร็จ ความสามารถนี้ขึ้นอยู่กับไฟล์และการตั้งค่า ระหว่างระบบทำงานเบื้องหลัง จำนวนหน้าอาจเป็นค่าประมาณ และเครื่องอ่านที่มีหน่วยความจำน้อยอาจใช้เวลาจัดหน้าเต็มเล่ม
+
+## พัฒนาต่อยอดจาก KOReader
+
+KOReader Thai สร้างต่อจาก [KOReader](https://github.com/koreader/koreader) ซึ่งดูแลโดยผู้ร่วมพัฒนาโอเพนซอร์สหลายคน รายการคำภาษาไทยส่วนหนึ่งพัฒนาจากข้อมูลของ [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) ภายใต้สัญญาอนุญาต CC0-1.0 KOReader และส่วนประกอบที่รวมมากับแอปยังคงใช้สัญญาอนุญาตและประกาศของตนเอง ดูรายละเอียดที่ [COPYING](COPYING) และประกาศของส่วนประกอบแต่ละรายการ
+
+แจ้งปัญหาเฉพาะของ fork นี้ได้ที่ [issue tracker ของ KOReader Thai](https://github.com/0xstillb/koreader-thai/issues)

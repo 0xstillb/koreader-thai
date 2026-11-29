@@ -93,7 +93,11 @@ function CreDocument.cacheInit()
     -- older devices can decrease that with setting:
     --   "cre_storage_size_factor"=1    (or 2, or 5)
     local default_cre_storage_size_factor = 40
-    cre.initCache(DataStorage:getDataDir() .. "/cache/cr3cache",
+    local cache_dir = DataStorage:getCreCacheDir()
+    if lfs.attributes(cache_dir, "mode") ~= "directory" and not lfs.mkdir(cache_dir) then
+        cache_dir = DataStorage:getDataDir() .. "/cache/cr3cache"
+    end
+    cre.initCache(cache_dir .. "/thai-wordbreak",
         (G_reader_settings:readSetting("cre_disk_cache_max_size") or default_cre_disk_cache_max_size)*1024*1024,
         G_reader_settings:nilOrTrue("cre_compress_cached_data"),
         G_reader_settings:readSetting("cre_storage_size_factor") or default_cre_storage_size_factor)
@@ -111,40 +115,20 @@ function CreDocument:engineInit()
             cre.setSkipTearDown(true)
         end)
 
-        -- initialize cache
-        CreDocument.cacheInit()
-
-        -- initialize hyph dictionaries
-        cre.initHyphDict("./data/hyph/")
-
-        -- Thai fork: point the Thai word-segmenter at its bundled assets.
-        --
-        -- Two env vars are picked up lazily inside crengine (thaibreak.cpp)
-        -- on the first Thai-containing document:
-        --
-        --   LIBTHAI_DICTDIR      — data/thai/thbrk.tri (dictionary segmenter,
-        --                          ~580 KB, kept as fallback)
-        --   DEEPCUT_MODEL_PATH   — data/thai/deepcut.onnx (CNN segmenter,
-        --                          ~2 MB, primary path; ~98% F1 vs ~85% for
-        --                          libthai, closes the gap on proper names,
-        --                          loanwords, slang and compound words)
-        --
-        -- Resolve from this file's absolute path so we don't depend on the
-        -- process working directory (which may differ on some Android launchers).
+        -- Resolve the bundled Thai dictionaries relative to this file.
         local source = debug.getinfo(1, "S").source or ""
         if source:sub(1, 1) == "@" then
             source = source:sub(2)
         end
         local module_root = source:match("^(.*)/frontend/document/credocument%.lua$")
-        local thai_dir = module_root and (module_root .. "/data/thai") or "./data/thai"
-        local deepcut_model = thai_dir .. "/deepcut.onnx"
-
-        -- Both are set once before the first document opens. Wrapped in
-        -- pcall so a missing posix setenv cdef cannot prevent crengine from
-        -- initialising on platforms where the Thai path is never taken.
-        pcall(function() C.setenv("LIBTHAI_DICTDIR", thai_dir, 1) end)
-        pcall(function() C.setenv("DEEPCUT_MODEL_PATH", deepcut_model, 1) end)
-        logger.dbg("Thai segmenter assets:", thai_dir, deepcut_model)
+        local wordbreak_dir = (module_root or ".") .. "/data/wordbreak/"
+        local count = cre.setThaiWordBreakDict(wordbreak_dir .. "th_words.txt",
+            wordbreak_dir .. "th_weak_words.txt", wordbreak_dir .. "th_fiction_words.txt")
+        if count < 0 then
+            logger.warn("Could not load the Thai fiction word list")
+        end
+        CreDocument.cacheInit()
+        cre.initHyphDict("./data/hyph/")
 
         -- we need to initialize the CRE font list
         local fonts = FontList:getFontList()

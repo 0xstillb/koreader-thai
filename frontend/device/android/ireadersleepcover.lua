@@ -1,3 +1,4 @@
+local RenderImage = require("ui/renderimage")
 local ffi = require("ffi")
 local ffiutil = require("ffi/util")
 local lfs = require("libs/libkoreader-lfs")
@@ -142,7 +143,20 @@ end
 
 function SleepCover:publishImage(job, image, setup, previous)
     local function encode(path)
-        assert(image:writePNG(path))
+        -- Crop first so extreme aspect ratios never need an oversized scaled buffer.
+        local width, height = image:getWidth(), image:getHeight()
+        local crop_width = math.min(width, math.max(1, math.floor(height * job.width / job.height + 0.5)))
+        local crop_height = math.min(height, math.max(1, math.floor(width * job.height / job.width + 0.5)))
+        local crop = image
+        if crop_width ~= width or crop_height ~= height then
+            crop = image:viewport(math.floor((width - crop_width) / 2), math.floor((height - crop_height) / 2),
+                crop_width, crop_height)
+        end
+        local scaled = RenderImage:scaleBlitBuffer(crop, job.width, job.height, false)
+        local ok, written, err = pcall(scaled.writePNG, scaled, path)
+        if scaled ~= crop then scaled:free() end
+        if not ok then error(written, 0) end
+        assert(written, err)
     end
     if not previous then
         local mode = lfs.symlinkattributes(setup, "mode")

@@ -1,7 +1,15 @@
+local Blitbuffer = require("ffi/blitbuffer")
+local CenterContainer = require("ui/widget/container/centercontainer")
+local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local IconWidget = require("ui/widget/iconwidget")
 local LeftContainer = require("ui/widget/container/leftcontainer")
+local Size = require("ui/size")
+local TextWidget = require("ui/widget/textwidget")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local T = require("ffi/util").template
+local _ = require("gettext")
 local Screen = require("device").screen
 
 local ReaderFlipping = WidgetContainer:extend{
@@ -9,8 +17,7 @@ local ReaderFlipping = WidgetContainer:extend{
     rolling_rendering_state_icons = {
         PARTIALLY_RERENDERED = "cre.render.partial",
         FULL_RENDERING_IN_BACKGROUND = "cre.render.working",
-        FULL_RENDERING_READY = "cre.render.ready",
-        RELOADING_DOCUMENT = "cre.render.reload",
+        BACKGROUND_RENDER_FAILED = "cre.render.partial",
     },
 }
 
@@ -87,6 +94,27 @@ function ReaderFlipping:getRollingRenderingStateIconWidget()
     return widget or nil -- return nil if cached widget is false
 end
 
+function ReaderFlipping:getBackgroundRenderBadge(percent)
+    if not self.background_render_badge then
+        local border = Size.border.thin
+        self.background_render_label = TextWidget:new{ face = Font:getFace("smallffont"), padding = 0 }
+        self.background_render_badge = FrameContainer:new{
+            bordersize = border,
+            padding = 0,
+            background = Blitbuffer.COLOR_WHITE,
+            CenterContainer:new{
+                dimen = Geom:new{ w = Screen:scaleBySize(48), h = self.flipping_widget:getSize().h - 2 * border },
+                self.background_render_label,
+            },
+        }
+    end
+    if percent ~= self.background_render_badge_percent then
+        self.background_render_label:setText(T(_("%1%"), percent))
+        self.background_render_badge_percent = percent
+    end
+    return self.background_render_badge
+end
+
 function ReaderFlipping:onSetStatusLine()
     -- Reset these widgets: we want new ones with proper alpha/opaque
     self.rolling_rendering_state_widgets = nil
@@ -103,8 +131,8 @@ function ReaderFlipping:paintTo(bb, x, y)
     elseif self.ui.highlight.long_hold_reached then
         widget = self.long_hold_widget
     elseif self.ui.rolling and self.ui.rolling.rendering_state then
-        -- epub rerendering
-        widget = self:getRollingRenderingStateIconWidget()
+        local percent = self.ui.rolling.background_render_percent
+        widget = percent and self:getBackgroundRenderBadge(percent) or self:getRollingRenderingStateIconWidget()
     end
     if widget then
         if self[1][1] ~= widget then

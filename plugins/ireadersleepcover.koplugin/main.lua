@@ -23,7 +23,6 @@ end
 local BookInfo = require("apps/filemanager/filemanagerbookinfo")
 local DocSettings = require("docsettings")
 local InfoMessage = require("ui/widget/infomessage")
-local RenderImage = require("ui/renderimage")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
@@ -41,37 +40,23 @@ function IReaderSleepCover:init()
     self.ui.menu:registerToMainMenu(self)
 end
 
-local function getImage(document)
-    local image = BookInfo:getCoverImage(document)
-    if not image then return end
-    local width, height = image:getWidth(), image:getHeight()
-    local screen_width, screen_height = Device.screen:getWidth(), Device.screen:getHeight()
-    local scale = math.min(1, math.min(screen_width, screen_height) / width,
-        math.max(screen_width, screen_height) / height)
-    if scale < 1 then
-        local ok, resized = pcall(RenderImage.scaleBlitBuffer, RenderImage, image,
-            math.max(1, width * scale), math.max(1, height * scale), false)
-        if not ok then
-            image:free()
-            error(resized, 0)
-        end
-        if resized ~= image then image:free() end
-        image = resized
-    end
-    return image
-end
-
 function IReaderSleepCover:updateCover()
     local document = self.document
     if not document or not G_reader_settings:isTrue(setting) then return end
     UIManager:nextTick(function()
         if self.document ~= document or not G_reader_settings:isTrue(setting) then return end
         local image_path = DocSettings:findCustomCoverFile(document.file) or document.file
-        local key = document.file .. "\n" .. image_path .. "\n" .. tostring(lfs.attributes(image_path, "modification"))
+        local screen_width, screen_height = Device.screen:getScreenWidth(), Device.screen:getScreenHeight()
+        -- iReader's lock screen uses portrait dimensions, independent of the reading viewport.
+        local width, height = math.min(screen_width, screen_height), math.max(screen_width, screen_height)
+        local key = table.concat({ document.file, image_path, tostring(lfs.attributes(image_path, "modification")),
+            width, height }, "\n")
         publisher:request{
             owner = self,
             key = key,
-            getImage = function() return getImage(document) end,
+            width = width,
+            height = height,
+            getImage = function() return BookInfo:getCoverImage(document) end,
             report = function(status, err)
                 if err then logger.warn("iReader sleep cover:", err) end
                 if self.document ~= document or not G_reader_settings:isTrue(setting) then return end
