@@ -1968,9 +1968,9 @@ function ReaderRolling:_saveBackgroundLayout(pid, state, reopen)
             return
         end
         local percent = math.floor(tonumber(state[WORKER.SAVE_PERCENT]) / 5) * 5
-        if percent > last_percent then
+        -- The dialog may defer a refresh. Retry until this value is painted.
+        if percent > last_percent and progress:reportProgress(percent) then
             last_percent = percent
-            progress:reportProgress(percent)
         end
         UIManager:scheduleIn(0.5, poll)
     end
