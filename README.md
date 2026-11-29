@@ -32,6 +32,11 @@ engine.
 Thai word wrapping works in reflowable formats handled by crengine,
 including EPUB, FB2, HTML, MOBI, RTF, TXT, CHM, and DOC.
 
+On Android, **Settings → Document → Use KOReader Plus Thai word breaking**
+enables the dictionary-based line breaker from KOReader Plus. Exit and
+reopen KOReader to apply the setting. Each line breaker uses its own
+layout cache.
+
 ## Main features
 
 * **Thai word segmentation** using the bundled libthai dictionary.

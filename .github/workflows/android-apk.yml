@@ -123,6 +123,8 @@ jobs:
             exit 1
           fi
           grep -Fx 'Path = data/thai/thbrk.tri' <<< "${assets}"
+          grep -Fx 'Path = data/wordbreak/th_words.txt' <<< "${assets}"
+          grep -Fx 'Path = data/wordbreak/th_weak_words.txt' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
 
