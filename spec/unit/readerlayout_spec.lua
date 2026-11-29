@@ -118,12 +118,17 @@ describe("Starting an EPUB layout in the background", function()
         UIManager = require("ui/uimanager")
     end)
 
+    local TEST_REGION_W, TEST_REGION_H = 30, 15
+    local function getTestRefreshRegion()
+        return Geom:new{ x = 9, y = 4, w = TEST_REGION_W, h = TEST_REGION_H }
+    end
+
     it("refreshes the 0% badge when the layout worker starts", function()
         local dialog = {}
         local rolling = setmetatable({
             view = {
                 dialog = dialog,
-                flipping = { getRefreshRegion = function() return Geom:new{ x = 9, y = 4, w = 30, h = 15 } end }, -- unscaled_size_check: ignore (fixed test region)
+                flipping = { getRefreshRegion = getTestRefreshRegion },
             },
             _rerenderInBackground = function() return 42 end,
         }, { __index = ReaderRolling })
@@ -152,7 +157,7 @@ describe("Starting an EPUB layout in the background", function()
             ui = { highlight = {}, reloadDocument = reload },
             view = {
                 dialog = dialog,
-                flipping = { getRefreshRegion = function() return Geom:new{ x = 9, y = 4, w = 30, h = 15 } end }, -- unscaled_size_check: ignore (fixed test region)
+                flipping = { getRefreshRegion = getTestRefreshRegion },
             },
         }, { __index = ReaderRolling })
         local widget = { name = "ConfirmBox" }
