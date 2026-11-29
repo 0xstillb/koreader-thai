@@ -2,9 +2,8 @@
 
 #### KOReader is a document viewer primarily aimed at e-ink readers.
 
-> **Thai fork** — this build uses the bundled [libthai][link-libthai]
-> dictionary to find Thai word boundaries for line wrapping, including on
-> Android ARM64 and ARM32.
+> **Thai fork** — this build uses bundled Thai dictionaries for line breaks,
+> with an additional word list for translated novels.
 
 [![AGPL Licence][badge-license]](COPYING)
 [![Latest release][badge-release]][link-gh-releases]
@@ -25,21 +24,20 @@ run. Both give poor output.
 
 This fork adds a **word-segmentation post-pass** on top of libunibreak:
 after the per-character break loop for a Thai run, the UTF-32 buffer is
-handed to libthai, which returns word-boundary offsets. Then
+handed to the configured dictionary-based line breaker. Then
 those offsets are mapped back to `ALLOW_WRAP` flags in crengine's layout
 engine.
 
 Thai word wrapping works in reflowable formats handled by crengine,
 including EPUB, FB2, HTML, MOBI, RTF, TXT, CHM, and DOC.
 
-On Android, **Settings → Document → Use KOReader Plus Thai word breaking**
-enables the dictionary-based line breaker from KOReader Plus. Exit and
-reopen KOReader to apply the setting. Each line breaker uses its own
-layout cache.
+The supplemental word list covers martial-arts novels, cultivation fantasy,
+Chinese historical novels, and Japanese light novels. Updating the supplement
+invalidates cached pagination so books reflow with the updated word boundaries.
 
 ## Main features
 
-* **Thai word segmentation** using the bundled libthai dictionary.
+* **Thai word segmentation** using the bundled Thai and fiction dictionaries.
 * **multi-format documents**: reflowable e-books (EPUB, FB2, Mobi, DOC,
   RTF, HTML, CHM, TXT) and fixed-page formats (PDF, DjVu, CBT, CBZ).
   Scanned PDF/DjVu can be reflowed with the built-in K2pdfopt library.
@@ -73,7 +71,7 @@ See the [user guide](http://koreader.rocks/user_guide/) and the
 
 The Android build workflow produces separate APKs for **ARM64**
 (`arm64-v8a`) and **ARM32** (`armeabi-v7a`). ONNX Runtime requires Android
-5.0 or newer. Other targets use libthai for Thai word segmentation.
+5.0 or newer.
 
 1. Download the latest APK from the [Releases page][link-gh-releases].
 2. On your Android device, enable **Install unknown apps** for your file
@@ -113,7 +111,7 @@ Enable **Thai Justify** to spread extra space between Thai character clusters on
 | Setting | Value | What it does |
 |---|---:|---|
 | **Max word expansion** | **20%** | Cap on how much a single space can stretch when justifying. Higher than the default "more" (15%) so short Thai lines don't look cramped, but still below the "obvious gap" threshold. |
-| **Word spacing — scaling** | **95%** | Base width of a space, relative to the font's metrics. 95% compensates for libthai's word boundaries sitting tightly next to Thai glyphs. |
+| **Word spacing — scaling** | **95%** | Base width of a space, relative to the font's metrics. |
 | **Word spacing — reduction** | **75%** | Floor (minimum) width a space is allowed to shrink to during justification. 75% prevents adjacent Thai words from visually merging. |
 
 These are *defaults I like*, not hard rules — adjust to taste. KOReader
@@ -149,16 +147,15 @@ This fork is a personal build of [KOReader][link-koreader-gh] by the
 KOReader team and many contributors. **All the heavy lifting — the
 reader itself, rendering engines (crengine, MuPDF, DjVuLibre), UI,
 plugins — is their work.** The only contribution of this fork is the
-additive Thai word-segmentation hook using libthai.
+Thai word-segmentation hook using bundled Thai dictionaries.
 
 Upstream bugs → report at the [upstream issue tracker][link-koreader-issues].
 Fork-specific issues → [this repo's tracker][link-fork-issues].
 
 Third-party components bundled for Thai:
 
-- **Thai dictionary data** (`data/thai/thbrk.tri`, ~580 KB) — from the
-  Ubuntu `libthai-data` package. [libthai][link-libthai] and
-  [libdatrie][link-libdatrie] are LGPL-licensed.
+- **Thai word lists** — the main and weak-word lists are derived from
+  PyThaiNLP's CC0 data.
 
 [badge-license]:https://img.shields.io/github/license/koreader/koreader
 [badge-release]:https://img.shields.io/github/release/captainboto/koreader-thai.svg
@@ -167,8 +164,6 @@ Third-party components bundled for Thai:
 [link-fork-issues]:https://github.com/captainboto/koreader-thai/issues
 [link-koreader-gh]:https://github.com/koreader/koreader
 [link-koreader-issues]:https://github.com/koreader/koreader/issues
-[link-libthai]:https://linux.thai.net/projects/libthai
-[link-libdatrie]:https://linux.thai.net/projects/datrie
 [link-styletweaks]:https://github.com/captainboto/koreader-thai/tree/thai/data/thai/styletweaks
 [link-wiki]:https://github.com/koreader/koreader/wiki
 [link-wiki-zip]:https://github.com/koreader/koreader/wiki/ZIP

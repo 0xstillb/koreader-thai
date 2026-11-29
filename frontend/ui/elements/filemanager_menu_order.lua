@@ -46,7 +46,6 @@ local order = {
         "document_metadata_arc",
         "document_end_action",
         "language_support",
-        "use_plus_thai_wordbreak",
     },
     device = {
         "keyboard_layout",

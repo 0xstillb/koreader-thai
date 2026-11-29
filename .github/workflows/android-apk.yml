@@ -61,11 +61,16 @@ jobs:
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
-      - name: Patch libdatrie Android configure probe
+      - name: Test Thai fiction word breaks
+        if: matrix.arch == 'arm64'
+        working-directory: base/thirdparty/kpvcrlib/crengine
         run: |
-          sed -i \
-            's/ac_cv_func_iconv_open=yes/ac_cv_func_iconv_open=yes datrie_cv_langinfo_codeset=yes/' \
-            base/thirdparty/libdatrie/CMakeLists.txt
+          tester="${RUNNER_TEMP}/thaiwordbreak-test"
+          g++ -std=c++17 -O2 -I crengine/src tests/thaiwordbreak/test_thaiwordbreak.cpp -o "${tester}"
+          results="$("${tester}" cr3gui/data/wordbreak/th_words.txt cr3gui/data/wordbreak/th_weak_words.txt \
+            tests/thaiwordbreak/fiction_sentences.txt cr3gui/data/wordbreak/th_fiction_words.txt)"
+          printf '%s\n' "${results}"
+          grep -Fxq 'breaks: good=21 BAD=0 not found=0' <<< "${results}"
 
       - name: Build Android APK
         run: |
@@ -114,17 +119,17 @@ jobs:
           apk="koreader-thai-android-${APK_ARCH}.apk"
           entries="$(unzip -Z1 "${apk}")"
           grep -Eq "^lib/${APK_ABI}/[^/]+[.]so$" <<< "${entries}"
-          if grep -Eq '/libonnxruntime[^/]*[.]so$' <<< "${entries}"; then
+          if grep -Eq '/lib(onnxruntime|thai|datrie)[^/]*[.]so$' <<< "${entries}"; then
             exit 1
           fi
           unzip -p "${apk}" assets/module/koreader.7z > "${RUNNER_TEMP}/koreader.7z"
           assets="$(7z l -slt "${RUNNER_TEMP}/koreader.7z")"
-          if grep -Fxq 'Path = data/thai/deepcut.onnx' <<< "${assets}"; then
+          if grep -Exq 'Path = data/thai/(deepcut[.]onnx|thbrk[.]tri)' <<< "${assets}"; then
             exit 1
           fi
-          grep -Fx 'Path = data/thai/thbrk.tri' <<< "${assets}"
           grep -Fx 'Path = data/wordbreak/th_words.txt' <<< "${assets}"
           grep -Fx 'Path = data/wordbreak/th_weak_words.txt' <<< "${assets}"
+          grep -Fx 'Path = data/wordbreak/th_fiction_words.txt' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
 

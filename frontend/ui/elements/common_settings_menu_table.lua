@@ -576,20 +576,6 @@ common_settings.document = {
     -- submenus are filled by menu_order
 }
 
-if Device:isAndroid() then
-    common_settings.use_plus_thai_wordbreak = {
-        text = _("Use KOReader Plus Thai word breaking"),
-        help_text = _("Use the KOReader Plus dictionaries for Thai line breaks. Exit and reopen KOReader to apply the change."),
-        checked_func = function()
-            return G_reader_settings:isTrue("use_plus_thai_wordbreak")
-        end,
-        callback = function()
-            G_reader_settings:flipNilOrFalse("use_plus_thai_wordbreak"):flush()
-            UIManager:askForRestart(_("Exit and reopen KOReader to apply the Thai word breaking setting."))
-        end,
-    }
-end
-
 local metadata_folder_str = {
     ["doc"]  = _("book folder"),
     ["dir"]  = DocSettings.getSidecarStorage("dir"),

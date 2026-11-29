@@ -77,7 +77,7 @@ local CreDocument = Document:extend{
     last_linear_page = nil,
 }
 
-function CreDocument.cacheInit(use_plus_wordbreak)
+function CreDocument.cacheInit()
     -- remove legacy cr3cache directory
     if lfs.attributes("./cr3cache", "mode") == "directory" then
         os.execute("rm -r ./cr3cache")
@@ -97,8 +97,7 @@ function CreDocument.cacheInit(use_plus_wordbreak)
     if lfs.attributes(cache_dir, "mode") ~= "directory" and not lfs.mkdir(cache_dir) then
         cache_dir = DataStorage:getDataDir() .. "/cache/cr3cache"
     end
-    -- Different word boundaries can change pagination.
-    cre.initCache(cache_dir .. (use_plus_wordbreak and "/thaiwordbreak-plus" or "/libthai"),
+    cre.initCache(cache_dir .. "/thai-wordbreak",
         (G_reader_settings:readSetting("cre_disk_cache_max_size") or default_cre_disk_cache_max_size)*1024*1024,
         G_reader_settings:nilOrTrue("cre_compress_cached_data"),
         G_reader_settings:readSetting("cre_storage_size_factor") or default_cre_storage_size_factor)
@@ -122,22 +121,13 @@ function CreDocument:engineInit()
             source = source:sub(2)
         end
         local module_root = source:match("^(.*)/frontend/document/credocument%.lua$")
-        local data_dir = module_root and (module_root .. "/data") or "./data"
-        pcall(function() C.setenv("LIBTHAI_DICTDIR", data_dir .. "/thai", 1) end)
-
-        local use_plus_wordbreak = G_reader_settings:isTrue("use_plus_thai_wordbreak")
-        if use_plus_wordbreak then
-            local main_dict = data_dir .. "/wordbreak/th_words.txt"
-            local weak_dict = data_dir .. "/wordbreak/th_weak_words.txt"
-            use_plus_wordbreak = lfs.attributes(main_dict, "mode") == "file"
-                and lfs.attributes(weak_dict, "mode") == "file"
-            if use_plus_wordbreak then
-                cre.setThaiWordBreakDict(main_dict, weak_dict)
-            else
-                logger.warn("KOReader Plus Thai dictionaries are missing")
-            end
+        local wordbreak_dir = (module_root or ".") .. "/data/wordbreak/"
+        local count = cre.setThaiWordBreakDict(wordbreak_dir .. "th_words.txt",
+            wordbreak_dir .. "th_weak_words.txt", wordbreak_dir .. "th_fiction_words.txt")
+        if count < 0 then
+            logger.warn("Could not load the Thai fiction word list")
         end
-        CreDocument.cacheInit(use_plus_wordbreak)
+        CreDocument.cacheInit()
         cre.initHyphDict("./data/hyph/")
 
         -- we need to initialize the CRE font list
