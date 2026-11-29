@@ -93,7 +93,11 @@ function CreDocument.cacheInit()
     -- older devices can decrease that with setting:
     --   "cre_storage_size_factor"=1    (or 2, or 5)
     local default_cre_storage_size_factor = 40
-    cre.initCache(DataStorage:getDataDir() .. "/cache/cr3cache",
+    local cache_dir = DataStorage:getCreCacheDir()
+    if lfs.attributes(cache_dir, "mode") ~= "directory" and not lfs.mkdir(cache_dir) then
+        cache_dir = DataStorage:getDataDir() .. "/cache/cr3cache"
+    end
+    cre.initCache(cache_dir,
         (G_reader_settings:readSetting("cre_disk_cache_max_size") or default_cre_disk_cache_max_size)*1024*1024,
         G_reader_settings:nilOrTrue("cre_compress_cached_data"),
         G_reader_settings:readSetting("cre_storage_size_factor") or default_cre_storage_size_factor)

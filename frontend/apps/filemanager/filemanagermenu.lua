@@ -546,6 +546,10 @@ To:
                                 ffiUtil.purgeDir(cachedir)
                             end
                             lfs.mkdir(cachedir)
+                            local cre_cache_dir = DataStorage:getCreCacheDir()
+                            if lfs.attributes(cre_cache_dir, "mode") == "directory" then
+                                ffiUtil.purgeDir(cre_cache_dir)
+                            end
                             -- Also remove from the Cache object references to the cache files we've just deleted
                             local Cache = require("cache")
                             Cache.cached = {}

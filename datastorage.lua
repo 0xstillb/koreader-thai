@@ -49,6 +49,14 @@ function DataStorage:getDataDir()
     return data_dir
 end
 
+--- The EPUB layout cache is disposable. Keep Android cache I/O on app-private storage.
+function DataStorage:getCreCacheDir()
+    if isAndroid and not os.getenv("KO_HOME") and android.dir and android.dir ~= "" then
+        return android.dir .. "/crengine-cache"
+    end
+    return self:getDataDir() .. "/cache/cr3cache"
+end
+
 --- (Deprecated) Gets the path where legacy/obsolete sidecar files are stored.
 -- @treturn string Directory path
 function DataStorage:getHistoryDir()

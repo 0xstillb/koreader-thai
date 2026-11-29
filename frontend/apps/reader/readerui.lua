@@ -983,7 +983,7 @@ function ReaderUI:onReload()
     self:reloadDocument()
 end
 
-function ReaderUI:reloadDocument(after_close_callback, seamless, after_open_callback)
+function ReaderUI:reloadDocument(after_close_callback, seamless, after_open_callback, defer_reopen)
     local file = self.document.file
     local provider = getmetatable(self.document).__index
 
@@ -1001,8 +1001,15 @@ function ReaderUI:reloadDocument(after_close_callback, seamless, after_open_call
         after_close_callback(file, provider)
     end
 
-    self.reloading = true
-    self:showReader(file, provider, seamless, nil, after_open_callback)
+    local function reopen(cache_ready)
+        self.reloading = true
+        self:showReader(file, provider, seamless and cache_ready ~= false, nil, after_open_callback)
+    end
+    if defer_reopen then
+        defer_reopen(reopen)
+    else
+        reopen()
+    end
 end
 
 function ReaderUI:switchDocument(new_file, seamless, after_open_callback, provider, is_provider_forced)
