@@ -83,6 +83,12 @@ NOTICE
 endef
 
 update-apk: all
+	# Apply the fork's native HTTP bridge to the pinned Android launcher.
+	@if git -C "$(ANDROID_LAUNCHER_DIR)" apply --check "$(abspath $(ANDROID_DIR)/reader-http.patch)"; then \
+		git -C "$(ANDROID_LAUNCHER_DIR)" apply "$(abspath $(ANDROID_DIR)/reader-http.patch)"; \
+	else \
+		git -C "$(ANDROID_LAUNCHER_DIR)" apply --reverse --check "$(abspath $(ANDROID_DIR)/reader-http.patch)"; \
+	fi
 	# Note: do not remove the module directory so there's no need
 	# for `mk7z.sh` to always recreate `koreader.7z` from scratch.
 	rm -rf $(ANDROID_LIBS)

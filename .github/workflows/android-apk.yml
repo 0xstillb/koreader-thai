@@ -2,6 +2,11 @@ name: android-apk
 
 on:
   workflow_dispatch:
+    inputs:
+      grimmlink_native_http_test:
+        description: Build the isolated GrimmLink native HTTP test app
+        type: boolean
+        default: false
 
 defaults:
   run:
@@ -72,6 +77,19 @@ jobs:
           printf '%s\n' "${results}"
           grep -Fxq 'breaks: good=21 BAD=0 not found=0' <<< "${results}"
 
+      - name: Bundle GrimmLink for native HTTP device testing
+        if: inputs.grimmlink_native_http_test
+        env:
+          GRIMMLINK_SHA: a496a0b27b6df8fd295b0195a5ce0e00ce28fcb8
+        run: |
+          set -euo pipefail
+          source="${RUNNER_TEMP}/grimmlink"
+          git init -q "${source}"
+          git -C "${source}" fetch --depth 1 https://github.com/0xstillb/GrimmLink.git "${GRIMMLINK_SHA}"
+          git -C "${source}" archive FETCH_HEAD grimmlink.koplugin | tar -x -C plugins --exclude=grimmlink.koplugin/test
+          test -f plugins/grimmlink.koplugin/grimmlink_reader_http.lua
+          echo "ORG_GRADLE_PROJECT_readerHttpTest=true" >> "${GITHUB_ENV}"
+
       - name: Build Android APK
         run: |
           export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-$(dpkg --print-architecture)"
@@ -132,6 +150,22 @@ jobs:
           grep -Fx 'Path = data/wordbreak/th_fiction_words.txt' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
+
+      - name: Verify isolated app, JNI bridge and bundled GrimmLink
+        if: inputs.grimmlink_native_http_test
+        run: |
+          set -euo pipefail
+          build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          apk="koreader-thai-android-${APK_ARCH}.apk"
+          badging="$("${build_tools}/aapt" dump badging "${apk}")"
+          grep -F "package: name='org.koreader.launcher.grimmlinktest'" <<< "${badging}"
+          unzip -p "${apk}" assets/android.lua > "${RUNNER_TEMP}/android.lua"
+          grep -F 'android.startReaderHttp = function' "${RUNNER_TEMP}/android.lua"
+          unzip -p "${apk}" 'classes*.dex' > "${RUNNER_TEMP}/launcher.dex"
+          grep -aq 'startReaderHttp' "${RUNNER_TEMP}/launcher.dex"
+          grep -aq 'pollReaderHttp' "${RUNNER_TEMP}/launcher.dex"
+          assets="$(7z l -slt "${RUNNER_TEMP}/koreader.7z")"
+          grep -Fx 'Path = plugins/grimmlink.koplugin/grimmlink_reader_http.lua' <<< "${assets}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

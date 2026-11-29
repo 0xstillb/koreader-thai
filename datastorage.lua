@@ -19,7 +19,8 @@ function DataStorage:getDataDir()
     if os.getenv("KO_HOME") then
         data_dir = os.getenv("KO_HOME")
     elseif isAndroid then
-        data_dir = android.getExternalStoragePath() .. "/koreader"
+        local test_build = android.isReaderHttpTestBuild and android.isReaderHttpTestBuild()
+        data_dir = android.getExternalStoragePath() .. (test_build and "/koreader-grimmlink-test" or "/koreader")
     elseif os.getenv("UBUNTU_APPLICATION_ISOLATION") then
         local app_id = os.getenv("APP_ID")
         local package_name = app_id:match("^(.-)_")

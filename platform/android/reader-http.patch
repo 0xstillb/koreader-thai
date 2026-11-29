@@ -1,0 +1,238 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index e3c32d4..5bcf4e2 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -45,6 +45,10 @@ android {
+ 
+     buildTypes {
+         release {
++            if (project.findProperty('readerHttpTest') == 'true') {
++                applicationIdSuffix '.grimmlinktest'
++                manifestPlaceholders.APP_NAME = 'KOReader GrimmLink Test'
++            }
+             minifyEnabled true
+             shrinkResources true
+             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+diff --git a/app/src/main/java/org/koreader/launcher/MainActivity.kt b/app/src/main/java/org/koreader/launcher/MainActivity.kt
+index 04b9133..a77e6d1 100644
+--- a/app/src/main/java/org/koreader/launcher/MainActivity.kt
++++ b/app/src/main/java/org/koreader/launcher/MainActivity.kt
+@@ -39,6 +39,7 @@ class MainActivity : NativeActivity(), LuaInterface,
+     private lateinit var timeout: Timeout
+     private lateinit var updater: ApkUpdater
+     private lateinit var lightDialog: LightDialog
++    private val readerHttp by lazy { ReaderHttp(cacheDir) }
+ 
+     private var isResumed = false
+ 
+@@ -252,6 +253,7 @@ class MainActivity : NativeActivity(), LuaInterface,
+     public override fun onDestroy() {
+         Log.v(tag, "onDestroy()")
+         unregisterReceiver(event)
++        readerHttp.close()
+         super.onDestroy()
+     }
+ 
+@@ -434,6 +436,18 @@ class MainActivity : NativeActivity(), LuaInterface,
+         return MainApp.NAME
+     }
+ 
++    @Suppress("unused") // Called from Lua through JNI.
++    fun startReaderHttp(encoded: String, timeoutMs: Int): Int = readerHttp.start(encoded, timeoutMs)
++
++    @Suppress("unused")
++    fun pollReaderHttp(id: Int): String = readerHttp.poll(id)
++
++    @Suppress("unused")
++    fun cancelReaderHttp(id: Int) = readerHttp.cancel(id)
++
++    @Suppress("unused")
++    fun isReaderHttpTestBuild(): Boolean = packageName.endsWith(".grimmlinktest")
++
+     override fun getNetworkInfo(): String {
+         return networkInfo()
+     }
+diff --git a/assets/android.lua b/assets/android.lua
+index 44af8ee..432fd1c 100644
+--- a/assets/android.lua
++++ b/assets/android.lua
+@@ -2457,6 +2457,39 @@ local function run(android_app_state)
+         end)
+     end
+ 
++    android.isReaderHttpTestBuild = function()
++        return JNI:context(android.app.activity.vm, function(jni)
++            return jni:callBooleanMethod(android.app.activity.clazz, "isReaderHttpTestBuild", "()Z")
++        end)
++    end
++
++    android.startReaderHttp = function(encoded, timeout_ms)
++        return JNI:context(android.app.activity.vm, function(jni)
++            local payload = jni.env[0].NewStringUTF(jni.env, encoded)
++            local id = jni:callIntMethod(android.app.activity.clazz, "startReaderHttp",
++                "(Ljava/lang/String;I)I", payload, ffi.cast("jint", timeout_ms))
++            jni.env[0].DeleteLocalRef(jni.env, payload)
++            return id
++        end)
++    end
++
++    android.pollReaderHttp = function(id)
++        return JNI:context(android.app.activity.vm, function(jni)
++            local result = jni:callObjectMethod(android.app.activity.clazz, "pollReaderHttp",
++                "(I)Ljava/lang/String;", ffi.cast("jint", id))
++            local json = jni:to_string(result)
++            jni.env[0].DeleteLocalRef(jni.env, result)
++            return json
++        end)
++    end
++
++    android.cancelReaderHttp = function(id)
++        return JNI:context(android.app.activity.vm, function(jni)
++            jni:callVoidMethod(android.app.activity.clazz, "cancelReaderHttp",
++                "(I)V", ffi.cast("jint", id))
++        end)
++    end
++
+     android.getNetworkInfo = function()
+         return JNI:context(android.app.activity.vm, function(jni)
+             local network_info = jni:callObjectMethod(
+diff --git a/app/src/main/java/org/koreader/launcher/ReaderHttp.kt b/app/src/main/java/org/koreader/launcher/ReaderHttp.kt
+new file mode 100644
+index 0000000..9fdd185
+--- /dev/null
++++ b/app/src/main/java/org/koreader/launcher/ReaderHttp.kt
+@@ -0,0 +1,134 @@
++package org.koreader.launcher
++
++import android.util.Base64
++import org.json.JSONObject
++import java.io.File
++import java.net.HttpURLConnection
++import java.net.URL
++import java.util.concurrent.ConcurrentHashMap
++import java.util.concurrent.Executors
++import java.util.concurrent.atomic.AtomicInteger
++
++/** Runs HTTP away from both the Lua event loop and the Android UI thread. */
++internal class ReaderHttp(private val cacheDir: File) {
++    private class Request {
++        @Volatile var cancelled = false
++        var result: JSONObject? = null
++        var bodyFile: File? = null
++    }
++
++    private val worker = Executors.newFixedThreadPool(2)
++    private val requests = ConcurrentHashMap<Int, Request>()
++    private val nextId = AtomicInteger()
++
++    fun start(encoded: String, timeoutMs: Int): Int {
++        val request = Request()
++        val id = nextId.incrementAndGet()
++        requests[id] = request
++        worker.execute { execute(request, encoded, timeoutMs.coerceIn(1, 1_800_000)) }
++        return id
++    }
++
++    fun poll(id: Int): String {
++        val request = requests[id] ?: return JSONObject().put("error", "cancelled").toString()
++        return synchronized(request) {
++            val result = request.result ?: return@synchronized ""
++            requests.remove(id, request)
++            request.bodyFile = null // The Lua caller owns the delivered file.
++            result.toString()
++        }
++    }
++
++    fun cancel(id: Int) {
++        val request = requests.remove(id) ?: return
++        synchronized(request) {
++            request.cancelled = true
++            request.bodyFile?.delete()
++        }
++    }
++
++    fun close() {
++        requests.keys.toList().forEach(::cancel)
++        worker.shutdownNow()
++    }
++
++    private fun execute(request: Request, encoded: String, timeoutMs: Int) {
++        var connection: HttpURLConnection? = null
++        var file: File? = null
++        val result = try {
++            check(!request.cancelled)
++            val input = JSONObject(String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8))
++            val url = URL(input.getString("url"))
++            require(url.protocol == "http" || url.protocol == "https")
++            val http = (url.openConnection() as HttpURLConnection).also { connection = it }
++            val deadline = System.nanoTime() + timeoutMs * 1_000_000L
++            http.connectTimeout = timeoutMs
++            http.readTimeout = timeoutMs
++            http.instanceFollowRedirects = false
++            http.requestMethod = input.getString("method")
++            val headers = input.getJSONObject("headers")
++            val names = headers.keys()
++            while (names.hasNext()) {
++                val name = names.next()
++                if (!name.equals("Content-Length", ignoreCase = true)) {
++                    http.setRequestProperty(name, headers.getString(name))
++                }
++            }
++            if (input.has("body")) {
++                val body = Base64.decode(input.getString("body"), Base64.DEFAULT)
++                http.doOutput = true
++                http.setFixedLengthStreamingMode(body.size)
++                http.outputStream.use { it.write(body) }
++            }
++            val code = http.responseCode
++            val responseHeaders = JSONObject()
++            for ((name, values) in http.headerFields) {
++                if (name != null && values != null) {
++                    responseHeaders.put(name.lowercase(java.util.Locale.ROOT), values.joinToString(", "))
++                }
++            }
++            val response = JSONObject().put("code", code).put("headers", responseHeaders)
++            val body = if (code >= 400) http.errorStream else http.inputStream
++            if (body != null) {
++                val outputFile = File.createTempFile("reader-http-", ".tmp", cacheDir)
++                file = outputFile
++                body.use { stream ->
++                    outputFile.outputStream().buffered().use { output ->
++                        val buffer = ByteArray(32 * 1024)
++                        while (!request.cancelled) {
++                            if (System.nanoTime() >= deadline) throw java.net.SocketTimeoutException()
++                            val count = stream.read(buffer)
++                            if (count < 0) break
++                            output.write(buffer, 0, count)
++                        }
++                    }
++                }
++                response.put("bodyFile", outputFile.absolutePath)
++            }
++            response
++        } catch (_: java.net.SocketTimeoutException) {
++            file?.delete()
++            file = null
++            JSONObject().put("error", "timeout")
++        } catch (error: Exception) {
++            file?.delete()
++            file = null
++            JSONObject().put("error", when (error) {
++                is java.net.ConnectException -> "connection refused"
++                is java.net.UnknownHostException -> "host lookup failed"
++                is javax.net.ssl.SSLException -> "TLS connection failed"
++                else -> "Android HTTP request failed"
++            })
++        } finally {
++            connection?.disconnect()
++        }
++        synchronized(request) {
++            if (request.cancelled) {
++                file?.delete()
++            } else {
++                request.bodyFile = file
++                request.result = result
++            }
++        }
++    }
++}
