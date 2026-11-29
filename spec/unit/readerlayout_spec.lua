@@ -127,7 +127,10 @@ describe("Starting an EPUB layout in the background", function()
             },
             _rerenderInBackground = function() return 42 end,
         }, { __index = ReaderRolling })
-        local dirty = stub(UIManager, "setDirty")
+        local refresh
+        local dirty = stub(UIManager, "setDirty", function(_, widget, mode, region)
+            refresh = { widget, mode, region.x, region.y, region.w, region.h }
+        end)
         finally(function()
             rolling:tearDownRerenderingAutomation()
             dirty:revert()
@@ -139,7 +142,6 @@ describe("Starting an EPUB layout in the background", function()
         rolling._stepRerenderingAutomation(rolling.RENDERING_STATE.FULL_RENDERING_IN_BACKGROUND)
 
         assert.are.equal(42, rolling._current_rerendering_pid)
-        assert.stub(dirty).was.called_with(UIManager, dialog, "ui",
-            Geom:new{ x = 0, y = 4, w = Screen:getWidth(), h = 15 })
+        assert.are.same({ dialog, "ui", 0, 4, Screen:getWidth(), 15 }, refresh)
     end)
 end)
