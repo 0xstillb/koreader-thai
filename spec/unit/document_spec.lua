@@ -182,7 +182,7 @@ describe("EPUB initial partial rendering", function()
             spine[i] = string.format('<itemref idref="%s"/>', id)
             assert(archive:addFileFromMemory(href,
                 '<html xmlns="http://www.w3.org/1999/xhtml" lang="th"><head><title>' .. id .. '</title></head><body>'
-                .. string.rep(paragraph, i == 1 and 4 or 88) .. '</body></html>'))
+                .. string.rep(paragraph, i == 2 and 4 or 88) .. '</body></html>'))
         end
         assert(archive:addFileFromMemory("content.opf", [[
 <package version="2.0" unique-identifier="id" xmlns="http://www.idpf.org/2007/opf">
@@ -204,7 +204,7 @@ describe("EPUB initial partial rendering", function()
 
         local resume = "/body[1]/DocFragment[3]/body[1]/p[8]"
         local bookmark = "/body[1]/DocFragment[5]/body[1]/p[8]"
-        local short_chapter = "/body[1]/DocFragment[1]/body[1]/p[2]"
+        local short_chapter = "/body[1]/DocFragment[2]/body[1]/p[2]"
         openBook(resume)
         assert.is_true(doc:isXPointerInDocument(resume))
         assert.is_true(doc:isXPointerInDocument(bookmark))
