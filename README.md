@@ -1,169 +1,46 @@
-[![KOReader](https://raw.githubusercontent.com/koreader/koreader.github.io/master/koreader-logo.png)](https://koreader.rocks)
+# KOReader Thai
 
-#### KOReader is a document viewer primarily aimed at e-ink readers.
+[ภาษาไทย](README.th.md) | **English**
 
-> **Thai fork** — this build uses bundled Thai dictionaries for line breaks,
-> with an additional word list for translated novels.
+KOReader Thai is an Android-focused KOReader fork with Thai reading improvements and builds for both 64-bit and 32-bit ARM devices. It retains KOReader's support for e-books, PDFs, and other document formats.
 
-[![AGPL Licence][badge-license]](COPYING)
-[![Latest release][badge-release]][link-gh-releases]
+[Download releases](https://github.com/0xstillb/koreader-thai/releases) · [KOReader user guide](https://koreader.rocks/user_guide/) · [KOReader upstream](https://github.com/koreader/koreader)
 
-[**Download Android APK**][link-gh-releases] •
-[User guide](http://koreader.rocks/user_guide/) •
-[Wiki][link-wiki] •
-[Upstream KOReader][link-koreader-gh]
+## What this fork adds
 
-## Thai word-segmentation
+- **Thai word breaking:** bundled Thai dictionaries provide word-aware line breaks in reflowable books. A curated supplement covers terms and spelling variants found in wuxia, cultivation fantasy, Chinese historical fiction, and Japanese light novels. Dictionary updates invalidate the relevant layout cache so pagination is rebuilt.
+- **Thai Justify:** distributes extra spacing across Thai character clusters on justified lines. Enable it from **Typeset → Paragraph**; **Font Kerning: best** is recommended.
+- **Fast first view for large EPUBs:** when partial rendering is enabled and applicable, KOReader lays out the current reading location first so the book can be opened sooner. The remaining layout continues in the background, with a progress indicator. Page counts can be estimates until that work completes. Very large books can still take time to finish their first full layout, especially on low-memory e-readers.
+- **iReader sleep cover:** sends the current book cover to the iReader custom screensaver location and crops/resizes it to fill the display while preserving the cover's proportions.
+- **Book metadata:** reads available series name, series index, and language metadata for display in KOReader's file manager. Values depend on the metadata embedded in the book.
+- **ARM32 and ARM64 Android builds:** APKs are built for `armeabi-v7a` and `arm64-v8a` devices.
 
-Thai (like Lao, Khmer, Burmese) does not use spaces between words, so a
-reader must find word boundaries itself before deciding where to wrap
-lines. Upstream KOReader uses `libunibreak`, which classifies Thai as
-class **SA** ("complex, externally resolved") — without an external
-resolver it either breaks at *every* character or *never* breaks a Thai
-run. Both give poor output.
+## Install on Android
 
-This fork adds a **word-segmentation post-pass** on top of libunibreak:
-after the per-character break loop for a Thai run, the UTF-32 buffer is
-handed to the configured dictionary-based line breaker. Then
-those offsets are mapped back to `ALLOW_WRAP` flags in crengine's layout
-engine.
+1. Download the APK matching your device from [Releases](https://github.com/0xstillb/koreader-thai/releases).
+2. Allow your file manager to install apps from unknown sources if Android asks.
+3. Open the APK and install it.
 
-Thai word wrapping works in reflowable formats handled by crengine,
-including EPUB, FB2, HTML, MOBI, RTF, TXT, CHM, and DOC.
+## Set up the iReader sleep cover
 
-The supplemental word list covers martial-arts novels, cultivation fantasy,
-Chinese historical novels, and Japanese light novels. Updating the supplement
-invalidates cached pagination so books reflow with the updated word boundaries.
+In KOReader, enable **Screen → Show book cover on iReader sleep screen** and open a book with a cover. In iReader system settings, choose **Display → Screensaver → Custom**, select `koreader_ireader_cover_setup.png`, and set the mode to **Fixed**. The firmware must allow KOReader to write to its custom image folder.
 
-## Main features
+## Suggested Thai typesetting
 
-* **Thai word segmentation** using the bundled Thai and fiction dictionaries.
-* **multi-format documents**: reflowable e-books (EPUB, FB2, Mobi, DOC,
-  RTF, HTML, CHM, TXT) and fixed-page formats (PDF, DjVu, CBT, CBZ).
-  Scanned PDF/DjVu can be reflowed with the built-in K2pdfopt library.
-  [ZIP files][link-wiki-zip] are also supported for some formats.
-* **full-featured reading**: highly customizable reader view with
-  typesetting options — arbitrary page margins, line spacing, external
-  fonts and styles. Multi-lingual hyphenation dictionaries bundled.
-* **integrated** with *calibre* (search metadata, receive ebooks
-  wirelessly, browse library via OPDS), *Wallabag*, *Wikipedia*,
-  *Google Translate*, and other content providers.
-* **optimized for e-ink devices**: custom UI without animation, with
-  paginated menus, adjustable text contrast, and easy zoom to fit
-  content or page in paged media.
-* **extensible**: via plugins.
-* **fast**: on some older devices, measured to have less than half the
-  page-turn delay of the built-in reading software.
-* **and much more**: look up words with StarDict dictionaries /
-  Wikipedia, add your own online OPDS catalogs and RSS feeds, FTP
-  client, SSH server, …
+Open a Thai book and go to **Top menu → Typeset (A⁺) → Paragraph**. Enable **Thai Justify** and set **Font Kerning** to **best**. These paragraph values are a starting point and can be adjusted per book:
 
-See the [user guide](http://koreader.rocks/user_guide/) and the
-[wiki][link-wiki] to discover more features.
+| Setting | Suggested value |
+|---|---:|
+| Max word expansion | 20% |
+| Word spacing — scaling | 95% |
+| Word spacing — reduction | 75% |
 
-## Screenshots
+## Large EPUB rendering
 
-<a href="https://github.com/koreader/koreader-artwork/raw/master/koreader-menu.png"><img src="https://github.com/koreader/koreader-artwork/raw/master/koreader-menu-thumbnail.png" alt="" width="200px"></a>
-<a href="https://github.com/koreader/koreader-artwork/raw/master/koreader-footnotes.png"><img src="https://github.com/koreader/koreader-artwork/raw/master/koreader-footnotes-thumbnail.png" alt="" width="200px"></a>
-<a href="https://github.com/koreader/koreader-artwork/raw/master/koreader-dictionary.png"><img src="https://github.com/koreader/koreader-artwork/raw/master/koreader-dictionary-thumbnail.png" alt="" width="200px"></a>
+KOReader's partial-rendering option is available in the reader's **Typeset** menu. For a large EPUB with no usable layout cache, it can show the current reading location before the full book layout finishes. The progress indicator tracks the background work; navigation and some document details may remain provisional until completion.
 
-## Installation (Android only)
+## Credits and license
 
-The Android build workflow produces separate APKs for **ARM64**
-(`arm64-v8a`) and **ARM32** (`armeabi-v7a`). ONNX Runtime requires Android
-5.0 or newer.
+This fork builds on [KOReader](https://github.com/koreader/koreader), maintained by its contributors. KOReader and its bundled components retain their respective licenses and notices. The main Thai word list and weak-word list are derived from [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) data published under CC0-1.0. See [COPYING](COPYING) and the component notices for license details.
 
-1. Download the latest APK from the [Releases page][link-gh-releases].
-2. On your Android device, enable **Install unknown apps** for your file
-   manager (Settings → Apps → *your file manager* → Install unknown apps).
-3. Open the downloaded `.apk` file — tap **Install**.
-4. No Google Play required. Tested on iReader Ocean 5 Pro (Android 11).
-
-The APK is signed with a personal debug keystore (v1 + v2 + v3 schemes)
-— installable by sideload, not publishable to Play Store.
-
-## iReader sleep cover
-
-On iReader Android, enable **Screen → Show book cover on iReader sleep screen**
-in KOReader and open a book with a cover. In the iReader system settings, choose
-**Display → Screensaver → Custom**, select `koreader_ireader_cover_setup.png`,
-and use **Fixed** mode. KOReader then updates its selected cover when you change
-books. This depends on the iReader firmware granting the app access to its
-Custom image folder. To use a different sleep image, change it in iReader's
-system settings.
-
-## Recommended settings for Thai reading
-
-Large EPUBs can open at the current chapter while the rest of the book is
-laid out in the background. This applies with **Enable partial renderings**
-on, enhanced block rendering, at least 500,000 characters of text, and no
-valid layout cache. Page numbers are estimates until the layout is complete.
-
-The dict-break hook tells crengine *where* it *can* break a Thai line.
-You'll want a couple of typesetting knobs tuned so the result looks right
-in justified text — otherwise a short line with few word boundaries can
-stretch spaces too wide. These are the settings I use:
-
-Open a Thai book, then **Top menu → Typeset (A⁺) → Paragraph**:
-
-Enable **Thai Justify** to spread extra space between Thai character clusters on justified lines. Set **Font Kerning** to **best** to use this option.
-
-| Setting | Value | What it does |
-|---|---:|---|
-| **Max word expansion** | **20%** | Cap on how much a single space can stretch when justifying. Higher than the default "more" (15%) so short Thai lines don't look cramped, but still below the "obvious gap" threshold. |
-| **Word spacing — scaling** | **95%** | Base width of a space, relative to the font's metrics. |
-| **Word spacing — reduction** | **75%** | Floor (minimum) width a space is allowed to shrink to during justification. 75% prevents adjacent Thai words from visually merging. |
-
-These are *defaults I like*, not hard rules — adjust to taste. KOReader
-saves per-book settings under the book's `.sdr/` folder.
-
-### Bundled style tweaks (optional)
-
-The repo ships two example style tweaks under
-[`data/thai/styletweaks/`][link-styletweaks] for readers who want a
-typographically-tuned body text:
-
-- **`noto_thai_koreader_justify.css`** — Noto Sans Thai body + H1,
-  justified with `text-align-last: left` and a small negative
-  `word-spacing` to compensate for crengine's tendency to stretch spaces
-  on Thai runs.
-- **`noto_thai_koreader_sarabun.css`** — same idea, but the body text
-  uses **Sarabun** (a popular Thai book font) and only H1 stays on
-  Noto Sans Thai Bold.
-
-**On-device behavior (Android fork build):**
-1. On first app launch, KOReader auto-seeds bundled Thai assets to:
-   - `/storage/emulated/0/koreader/styletweaks/`
-   - `/storage/emulated/0/koreader/fonts/`
-2. Open a book → top menu → **Style tweaks** (pencil icon).
-3. Tick the tweak you want. It applies immediately.
-
-No manual font install is required for the bundled Sarabun/Noto Sans Thai/
-Maitree set in this fork build.
-
-## Credits
-
-This fork is a personal build of [KOReader][link-koreader-gh] by the
-KOReader team and many contributors. **All the heavy lifting — the
-reader itself, rendering engines (crengine, MuPDF, DjVuLibre), UI,
-plugins — is their work.** The only contribution of this fork is the
-Thai word-segmentation hook using bundled Thai dictionaries.
-
-Upstream bugs → report at the [upstream issue tracker][link-koreader-issues].
-Fork-specific issues → [this repo's tracker][link-fork-issues].
-
-Third-party components bundled for Thai:
-
-- **Thai word lists** — the main and weak-word lists are derived from
-  PyThaiNLP's CC0 data.
-
-[badge-license]:https://img.shields.io/github/license/koreader/koreader
-[badge-release]:https://img.shields.io/github/release/captainboto/koreader-thai.svg
-
-[link-gh-releases]:https://github.com/captainboto/koreader-thai/releases
-[link-fork-issues]:https://github.com/captainboto/koreader-thai/issues
-[link-koreader-gh]:https://github.com/koreader/koreader
-[link-koreader-issues]:https://github.com/koreader/koreader/issues
-[link-styletweaks]:https://github.com/captainboto/koreader-thai/tree/thai/data/thai/styletweaks
-[link-wiki]:https://github.com/koreader/koreader/wiki
-[link-wiki-zip]:https://github.com/koreader/koreader/wiki/ZIP
+Report fork-specific issues in the [issue tracker](https://github.com/0xstillb/koreader-thai/issues).
