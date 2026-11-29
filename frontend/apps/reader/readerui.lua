@@ -343,7 +343,9 @@ function ReaderUI:init()
 
             start_time = time.now()
             self.document:render()
-            logger.info(string.format("  rendering took %.3f seconds", time.to_s(time.since(start_time))))
+            local elapsed = time.to_s(time.since(start_time))
+            local partial = self.document:isRerenderingDelayed()
+            logger.info(string.format("  %s took %.3f seconds", partial and "initial partial layout" or "document layout", elapsed))
 
             -- Uncomment to output the built DOM (for debugging)
             -- logger.dbg(self.document:getHTMLFromXPointer(".0", 0x6830))
