@@ -1,11 +1,13 @@
 describe("iReader sleep cover", function()
-    local lfs, SleepCover
+    local lfs, SleepCover, Blitbuffer, RenderImage
     local directory, store, callbacks, statuses, mode, selected, broadcasts, on_broadcast, setup_cover
 
     setup(function()
         require("commonrequire")
         lfs = require("libs/libkoreader-lfs")
         SleepCover = require("device/android/ireadersleepcover")
+        Blitbuffer = require("ffi/blitbuffer")
+        RenderImage = require("ui/renderimage")
     end)
 
     local function write(path, data)
@@ -25,8 +27,12 @@ describe("iReader sleep cover", function()
         store:request{
             owner = book,
             key = book,
+            width = 24,
+            height = 32,
             getImage = function()
                 return {
+                    getWidth = function() return 24 end,
+                    getHeight = function() return 32 end,
                     writePNG = function(_, path)
                         if encode_error then return false, encode_error end
                         write(path, book)
@@ -90,6 +96,46 @@ describe("iReader sleep cover", function()
         assert.are.equal("first book", read(setup_cover))
         assert.are.equal("other app", read(selected))
         assert.are.equal(0, broadcasts)
+    end)
+
+    it("fills the portrait screen for both the setup and replacement cover", function()
+        local function requestCover(book, getImage)
+            store:request{
+                owner = book,
+                key = book,
+                width = 24,
+                height = 32,
+                getImage = getImage,
+                report = function(status) statuses[#statuses + 1] = status end,
+            }
+        end
+        local function assertFullCover(path, shade)
+            local image = assert(RenderImage:renderImageFile(path))
+            local width, height = image:getWidth(), image:getHeight()
+            local first, last = image:getPixel(0, 0):getColor8().a, image:getPixel(width - 1, height - 1):getColor8().a
+            image:free()
+            assert.are.same({ 24, 32, shade, shade }, { width, height, first, last })
+        end
+
+        requestCover("tall cover", function()
+            local cover = Blitbuffer.new(12, 24, Blitbuffer.TYPE_BB8)
+            cover:fill(Blitbuffer.COLOR_WHITE)
+            cover:paintRect(0, 4, 12, 16, Blitbuffer.COLOR_BLACK)
+            return cover
+        end)
+        assert.are.same({ "setup" }, statuses)
+        assertFullCover(setup_cover, 0)
+
+        selected = setup_cover
+        on_broadcast = function() selected = store.pending.next_path end
+        requestCover("wide cover", function()
+            local cover = Blitbuffer.new(24, 16, Blitbuffer.TYPE_BB8)
+            cover:fill(Blitbuffer.COLOR_BLACK)
+            cover:paintRect(6, 0, 12, 16, Blitbuffer.COLOR_WHITE)
+            return cover
+        end)
+        assert.are.same({ "setup", "ready" }, statuses)
+        assertFullCover(selected, 255)
     end)
 
     it("replaces its selected cover with the newest image and keeps another app's image", function()

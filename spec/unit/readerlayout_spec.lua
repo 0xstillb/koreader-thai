@@ -106,3 +106,40 @@ describe("Saving an EPUB layout in the background", function()
         assert.are.same({}, callbacks)
     end)
 end)
+
+describe("Starting an EPUB layout in the background", function()
+    local ReaderRolling, Geom, Screen, UIManager
+
+    setup(function()
+        require("commonrequire")
+        ReaderRolling = require("apps/reader/modules/readerrolling")
+        Geom = require("ui/geometry")
+        Screen = require("device").screen
+        UIManager = require("ui/uimanager")
+    end)
+
+    it("refreshes the 0% badge when the layout worker starts", function()
+        local dialog = {}
+        local rolling = setmetatable({
+            view = {
+                dialog = dialog,
+                flipping = { getRefreshRegion = function() return Geom:new{ x = 9, y = 4, w = 30, h = 15 } end },
+            },
+            _rerenderInBackground = function() return 42 end,
+        }, { __index = ReaderRolling })
+        local dirty = stub(UIManager, "setDirty")
+        finally(function()
+            rolling:tearDownRerenderingAutomation()
+            dirty:revert()
+        end)
+
+        rolling:setupRerenderingAutomation()
+        rolling._stepRerenderingAutomation(rolling.RENDERING_STATE.PARTIALLY_RERENDERED)
+        assert.are.equal(0, rolling.background_render_percent)
+        rolling._stepRerenderingAutomation(rolling.RENDERING_STATE.FULL_RENDERING_IN_BACKGROUND)
+
+        assert.are.equal(42, rolling._current_rerendering_pid)
+        assert.stub(dirty).was.called_with(UIManager, dialog, "ui",
+            Geom:new{ x = 0, y = 4, w = Screen:getWidth(), h = 15 })
+    end)
+end)
