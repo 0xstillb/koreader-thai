@@ -27,8 +27,8 @@ describe("iReader sleep cover", function()
         store:request{
             owner = book,
             key = book,
-            width = 24,
-            height = 32,
+            width = 24, -- unscaled_size_check: ignore (fixed test image)
+            height = 32, -- unscaled_size_check: ignore (fixed test image)
             getImage = function()
                 return {
                     getWidth = function() return 24 end,
@@ -103,8 +103,8 @@ describe("iReader sleep cover", function()
             store:request{
                 owner = book,
                 key = book,
-                width = 24,
-                height = 32,
+                width = 24, -- unscaled_size_check: ignore (fixed test panel)
+                height = 32, -- unscaled_size_check: ignore (fixed test panel)
                 getImage = getImage,
                 report = function(status) statuses[#statuses + 1] = status end,
             }
