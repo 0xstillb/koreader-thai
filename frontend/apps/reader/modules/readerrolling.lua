@@ -1795,11 +1795,9 @@ function ReaderRolling:setupRerenderingAutomation()
             if self.valid_cache_rendering_hash
                     and self.valid_cache_rendering_hash == self.ui.document:getDocumentRenderingHash(false) then
                 -- No need to rerender, the current cache is valid, and we can just reload from it!
-                -- We'll still show the rendering icon to keep the icon workflow consistent,
-                -- it will just not display for long
+                -- Show the same completion badge as for a newly rendered layout.
                 logger.dbg("background rerendering not needed, current cache is usable")
                 self._background_render_state = nil
-                self.background_render_percent = 100
                 self._stepRerenderingAutomation(self.RENDERING_STATE.FULL_RENDERING_READY)
                 return
             end
@@ -1810,11 +1808,13 @@ function ReaderRolling:setupRerenderingAutomation()
             end
 
         elseif next_step == self.RENDERING_STATE.FULL_RENDERING_READY then
-            self.background_render_percent = 100
+            if prev_state ~= self.RENDERING_STATE.RELOADING_DOCUMENT then
+                self.background_render_percent = 100
+            end
             self.rendering_state = self.RENDERING_STATE.FULL_RENDERING_READY
 
         elseif next_step == self.RENDERING_STATE.RELOADING_DOCUMENT then
-            -- Just show the new icon, work will happen at next schedule
+            self.background_render_percent = nil
             self.rendering_state = self.RENDERING_STATE.RELOADING_DOCUMENT
 
         elseif next_step == self.RENDERING_STATE.BACKGROUND_RENDER_FAILED then
@@ -1886,7 +1886,9 @@ function ReaderRolling:setupRerenderingAutomation()
                         self._stepRerenderingAutomation(self.RENDERING_STATE.RELOADING_DOCUMENT)
                         return
                     end
-                    -- Otherwise, conditions not yet met
+                    -- A completed layout only needs a brief confirmation, even if reading
+                    -- or a dialog delays the reload.
+                    self.background_render_percent = nil
                 else -- self.RENDERING_STATE.RELOADING_DOCUMENT
                     if not do_reload then
                         -- Stuff happened: transition back to previous state

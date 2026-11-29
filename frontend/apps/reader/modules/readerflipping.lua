@@ -17,8 +17,6 @@ local ReaderFlipping = WidgetContainer:extend{
     rolling_rendering_state_icons = {
         PARTIALLY_RERENDERED = "cre.render.partial",
         FULL_RENDERING_IN_BACKGROUND = "cre.render.working",
-        FULL_RENDERING_READY = "cre.render.ready",
-        RELOADING_DOCUMENT = "cre.render.reload",
         BACKGROUND_RENDER_FAILED = "cre.render.partial",
     },
 }

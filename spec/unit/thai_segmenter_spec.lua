@@ -1,15 +1,15 @@
 describe("Thai word segmentation", function()
-    it("starts in libthai mode without opening the Deepcut layout cache", function()
+    it("uses the libthai layout cache regardless of the legacy segmenter setting", function()
         require("commonrequire")
         local CreDocument = require("document/credocument")
         local DataStorage = require("datastorage")
         local lfs = require("libs/libkoreader-lfs")
 
-        G_reader_settings:saveSetting("use_deepcut", false)
+        G_reader_settings:saveSetting("use_deepcut", true)
         finally(function() G_reader_settings:delSetting("use_deepcut") end)
         CreDocument:engineInit()
 
-        assert.are.equal("", os.getenv("DEEPCUT_MODEL_PATH"))
+        assert.are.equal("file", lfs.attributes(os.getenv("LIBTHAI_DICTDIR") .. "/thbrk.tri", "mode"))
         assert.are.equal("directory", lfs.attributes(DataStorage:getCreCacheDir() .. "/libthai", "mode"))
     end)
 end)

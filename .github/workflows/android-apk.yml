@@ -112,10 +112,16 @@ jobs:
         run: |
           set -euo pipefail
           apk="koreader-thai-android-${APK_ARCH}.apk"
-          unzip -Z1 "${apk}" | grep -Fx "lib/${APK_ABI}/libonnxruntime.so"
+          entries="$(unzip -Z1 "${apk}")"
+          grep -Eq "^lib/${APK_ABI}/[^/]+[.]so$" <<< "${entries}"
+          if grep -Eq '/libonnxruntime[^/]*[.]so$' <<< "${entries}"; then
+            exit 1
+          fi
           unzip -p "${apk}" assets/module/koreader.7z > "${RUNNER_TEMP}/koreader.7z"
           assets="$(7z l -slt "${RUNNER_TEMP}/koreader.7z")"
-          grep -Fx 'Path = data/thai/deepcut.onnx' <<< "${assets}"
+          if grep -Fxq 'Path = data/thai/deepcut.onnx' <<< "${assets}"; then
+            exit 1
+          fi
           grep -Fx 'Path = data/thai/thbrk.tri' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"

@@ -77,7 +77,7 @@ local CreDocument = Document:extend{
     last_linear_page = nil,
 }
 
-function CreDocument.cacheInit(use_deepcut)
+function CreDocument.cacheInit()
     -- remove legacy cr3cache directory
     if lfs.attributes("./cr3cache", "mode") == "directory" then
         os.execute("rm -r ./cr3cache")
@@ -97,11 +97,8 @@ function CreDocument.cacheInit(use_deepcut)
     if lfs.attributes(cache_dir, "mode") ~= "directory" and not lfs.mkdir(cache_dir) then
         cache_dir = DataStorage:getDataDir() .. "/cache/cr3cache"
     end
-    if not use_deepcut then
-        -- Different word boundaries can change pagination for the same book and font settings.
-        cache_dir = cache_dir .. "/libthai"
-    end
-    cre.initCache(cache_dir,
+    -- Reuse cached layouts produced by libthai in earlier builds.
+    cre.initCache(cache_dir .. "/libthai",
         (G_reader_settings:readSetting("cre_disk_cache_max_size") or default_cre_disk_cache_max_size)*1024*1024,
         G_reader_settings:nilOrTrue("cre_compress_cached_data"),
         G_reader_settings:readSetting("cre_storage_size_factor") or default_cre_storage_size_factor)
@@ -110,7 +107,6 @@ end
 function CreDocument:engineInit()
     if not engine_initialized then
         cre = require("libs/libkoreader-cre")
-        local use_deepcut = G_reader_settings:nilOrTrue("use_deepcut")
 
         -- When forking to execute any stuff in a sub-process,
         -- as that stuff may not care about properly closing
@@ -121,40 +117,19 @@ function CreDocument:engineInit()
         end)
 
         -- initialize cache
-        CreDocument.cacheInit(use_deepcut)
+        CreDocument.cacheInit()
 
         -- initialize hyph dictionaries
         cre.initHyphDict("./data/hyph/")
 
-        -- Thai fork: point the Thai word-segmenter at its bundled assets.
-        --
-        -- Two env vars are picked up lazily inside crengine (thaibreak.cpp)
-        -- on the first Thai-containing document:
-        --
-        --   LIBTHAI_DICTDIR      — data/thai/thbrk.tri (dictionary segmenter,
-        --                          ~580 KB, kept as fallback)
-        --   DEEPCUT_MODEL_PATH   — data/thai/deepcut.onnx (CNN segmenter,
-        --                          ~2 MB, primary path; ~98% F1 vs ~85% for
-        --                          libthai, closes the gap on proper names,
-        --                          loanwords, slang and compound words)
-        --
-        -- Resolve from this file's absolute path so we don't depend on the
-        -- process working directory (which may differ on some Android launchers).
+        -- Resolve the bundled libthai dictionary relative to this file.
         local source = debug.getinfo(1, "S").source or ""
         if source:sub(1, 1) == "@" then
             source = source:sub(2)
         end
         local module_root = source:match("^(.*)/frontend/document/credocument%.lua$")
         local thai_dir = module_root and (module_root .. "/data/thai") or "./data/thai"
-        local deepcut_model = thai_dir .. "/deepcut.onnx"
-
-        -- Both are set once before the first document opens. Wrapped in
-        -- pcall so a missing posix setenv cdef cannot prevent crengine from
-        -- initialising on platforms where the Thai path is never taken.
         pcall(function() C.setenv("LIBTHAI_DICTDIR", thai_dir, 1) end)
-        -- crengine uses libthai when the model path is empty.
-        pcall(function() C.setenv("DEEPCUT_MODEL_PATH", use_deepcut and deepcut_model or "", 1) end)
-        logger.info("Thai word segmentation:", use_deepcut and "Deepcut with libthai fallback" or "libthai only")
 
         -- we need to initialize the CRE font list
         local fonts = FontList:getFontList()

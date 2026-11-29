@@ -144,4 +144,47 @@ describe("Starting an EPUB layout in the background", function()
         assert.are.equal(42, rolling._current_rerendering_pid)
         assert.are.same({ dialog, "ui", 0, 4, Screen:getWidth(), 15 }, refresh)
     end)
+
+    it("clears the 100% badge while waiting to apply the completed layout", function()
+        local dialog = {}
+        local reload = spy.new(function() end)
+        local rolling = setmetatable({
+            ui = { highlight = {}, reloadDocument = reload },
+            view = {
+                dialog = dialog,
+                flipping = { getRefreshRegion = function() return Geom:new{ x = 9, y = 4, w = 30, h = 15 } end },
+            },
+        }, { __index = ReaderRolling })
+        local widget = { name = "ConfirmBox" }
+        local now = 0
+        local top = stub(UIManager, "getTopmostVisibleWidget", function() return widget end)
+        local clock = stub(UIManager, "getTime", function() return now end)
+        local refresh
+        local dirty = stub(UIManager, "setDirty", function(_, target, mode, region)
+            refresh = { target, mode, region.x, region.y, region.w, region.h }
+        end)
+        finally(function()
+            rolling:tearDownRerenderingAutomation()
+            dirty:revert()
+            clock:revert()
+            top:revert()
+        end)
+
+        rolling:setupRerenderingAutomation()
+        rolling._stepRerenderingAutomation(rolling.RENDERING_STATE.FULL_RENDERING_READY)
+        assert.are.equal(100, rolling.background_render_percent)
+        refresh = nil
+        rolling._stepRerenderingAutomation()
+        assert.is_nil(rolling.background_render_percent)
+        assert.are.equal(rolling.RENDERING_STATE.FULL_RENDERING_READY, rolling.rendering_state)
+        assert.are.same({ dialog, "ui", 0, 4, Screen:getWidth(), 15 }, refresh)
+        assert.spy(reload).was_not.called()
+
+        widget = { name = "ReaderUI" }
+        now = require("ui/time").s(6)
+        rolling._stepRerenderingAutomation()
+        assert.is_nil(rolling.background_render_percent)
+        rolling._stepRerenderingAutomation()
+        assert.spy(reload).was.called(1)
+    end)
 end)
