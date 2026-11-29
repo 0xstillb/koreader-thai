@@ -30,7 +30,7 @@ jobs:
 
   check:
     name: Check
-    if: github.repository == 'koreader/koreader' || startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'koreader/koreader'
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout

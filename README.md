@@ -1,46 +1,85 @@
-# KOReader Thai
+<p align="center">
+  <a href="https://koreader.rocks/"><img src="https://raw.githubusercontent.com/koreader/koreader.github.io/master/koreader-logo.png" alt="KOReader" width="104"></a>
+</p>
 
-[ภาษาไทย](README.th.md) | **English**
+<h1 align="center">KOReader Thai</h1>
 
-KOReader Thai is an Android-focused KOReader fork with Thai reading improvements and builds for both 64-bit and 32-bit ARM devices. It retains KOReader's support for e-books, PDFs, and other document formats.
+<p align="center"><strong>Read Thai with room for the story.</strong><br>
+A KOReader build for Android e-readers, with Thai-aware typography and tools for long books.</p>
 
-[Download releases](https://github.com/0xstillb/koreader-thai/releases) · [KOReader user guide](https://koreader.rocks/user_guide/) · [KOReader upstream](https://github.com/koreader/koreader)
+<p align="center">
+  <a href="https://github.com/0xstillb/koreader-thai/releases/latest"><img src="https://img.shields.io/badge/Download-latest%20Android%20APK-496b68?style=for-the-badge" alt="Download latest APK"></a>
+  &nbsp;
+  <a href="README.th.md"><img src="https://img.shields.io/badge/ภาษาไทย-อ่านที่นี่-8b6d46?style=for-the-badge" alt="อ่านภาษาไทย"></a>
+</p>
 
-## What this fork adds
+<p align="center">
+  <img src="https://img.shields.io/github/v/release/0xstillb/koreader-thai?label=Latest%20release&color=496b68" alt="Latest release">
+  <img src="https://img.shields.io/badge/Android-ARM32%20%7C%20ARM64-496b68" alt="Android ARM32 and ARM64">
+  <img src="https://img.shields.io/badge/Formats-EPUB%20%7C%20PDF%20%7C%20more-8b6d46" alt="Supported formats">
+</p>
 
-- **Thai word breaking:** bundled Thai dictionaries provide word-aware line breaks in reflowable books. A curated supplement covers terms and spelling variants found in wuxia, cultivation fantasy, Chinese historical fiction, and Japanese light novels. Dictionary updates invalidate the relevant layout cache so pagination is rebuilt.
-- **Thai Justify:** distributes extra spacing across Thai character clusters on justified lines. Enable it from **Typeset → Paragraph**; **Font Kerning: best** is recommended.
-- **Fast first view for large EPUBs:** when partial rendering is enabled and applicable, KOReader lays out the current reading location first so the book can be opened sooner. The remaining layout continues in the background, with a progress indicator. Page counts can be estimates until that work completes. Very large books can still take time to finish their first full layout, especially on low-memory e-readers.
-- **iReader sleep cover:** sends the current book cover to the iReader custom screensaver location and crops/resizes it to fill the display while preserving the cover's proportions.
-- **Book metadata:** reads available series name, series index, and language metadata for display in KOReader's file manager. Values depend on the metadata embedded in the book.
-- **ARM32 and ARM64 Android builds:** APKs are built for `armeabi-v7a` and `arm64-v8a` devices.
+---
 
-## Install on Android
+## A reader shaped around Thai books
 
-1. Download the APK matching your device from [Releases](https://github.com/0xstillb/koreader-thai/releases).
-2. Allow your file manager to install apps from unknown sources if Android asks.
-3. Open the APK and install it.
+Thai novels deserve the same smooth page flow as every other book. KOReader Thai brings word-aware line breaks, Thai-friendly justification, and a better first view of very large EPUBs to the familiar KOReader reading experience.
 
-## Set up the iReader sleep cover
+Choose an EPUB or PDF, settle into your book, and let the reader keep working through the pages in the background when a full layout takes time.
 
-In KOReader, enable **Screen → Show book cover on iReader sleep screen** and open a book with a cover. In iReader system settings, choose **Display → Screensaver → Custom**, select `koreader_ireader_cover_setup.png`, and set the mode to **Fixed**. The firmware must allow KOReader to write to its custom image folder.
+## Made for long reading sessions
 
-## Suggested Thai typesetting
+<table>
+  <tr>
+    <td width="50%" valign="top"><h3>Thai lines that read naturally</h3><p>A bundled Thai word dictionary guides line breaks across reflowable books. A curated vocabulary adds terms and spelling variants from wuxia, cultivation fantasy, Chinese historical fiction, and Japanese light novels translated into Thai.</p></td>
+    <td width="50%" valign="top"><h3>See your place sooner in large EPUBs</h3><p>When partial rendering applies, the reader can show the current reading location while it lays out the rest of a large book in the background. A progress indicator shows that work. Page counts may remain estimates until layout finishes.</p></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><h3>Justified Thai pages with less awkward spacing</h3><p>Thai Justify distributes extra space across Thai character clusters on justified lines. The result is designed for Thai text instead of relying on spaces between words.</p></td>
+    <td width="50%" valign="top"><h3>Your series details stay close</h3><p>When embedded in the book, series name, series index, and language metadata can appear in KOReader's file manager.</p></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><h3>Your cover on the iReader sleep screen</h3><p>Show the current book cover on compatible iReader devices. The image is fitted to the screen while keeping the cover's proportions.</p></td>
+    <td width="50%" valign="top"><h3>More books, more devices</h3><p>Read reflowable EPUBs and fixed-page PDFs alongside the other formats supported by KOReader. Android APKs are available for both ARM64 and ARM32 e-readers.</p></td>
+  </tr>
+</table>
 
-Open a Thai book and go to **Top menu → Typeset (A⁺) → Paragraph**. Enable **Thai Justify** and set **Font Kerning** to **best**. These paragraph values are a starting point and can be adjusted per book:
+## Start reading
 
-| Setting | Suggested value |
+1. Open [the latest release](https://github.com/0xstillb/koreader-thai/releases/latest).
+2. Choose the APK for your device:
+
+   | Device architecture | APK |
+   |---|---|
+   | ARM64 (`arm64-v8a`) | `koreader-thai-android-arm64.apk` |
+   | ARM32 (`armeabi-v7a`) | `koreader-thai-android-arm32.apk` |
+
+3. Install the APK on Android. If Android reports a signature conflict with an older build, back up your reading data and uninstall that build before installing this one.
+
+The APK is intended for sideloading and is not a Play Store release.
+
+## Get the most from Thai typesetting
+
+Open a Thai book and go to **Top menu → Typeset (A⁺) → Paragraph**. Enable **Thai Justify** and set **Font Kerning** to **best**.
+
+| Setting | Starting point |
 |---|---:|
 | Max word expansion | 20% |
 | Word spacing — scaling | 95% |
 | Word spacing — reduction | 75% |
 
-## Large EPUB rendering
+Adjust these per book and screen. They are suggested starting points for Thai justified text.
 
-KOReader's partial-rendering option is available in the reader's **Typeset** menu. For a large EPUB with no usable layout cache, it can show the current reading location before the full book layout finishes. The progress indicator tracks the background work; navigation and some document details may remain provisional until completion.
+## Set up an iReader sleep cover
 
-## Credits and license
+In KOReader, turn on **Screen → Show book cover on iReader sleep screen** and open a book with a cover. In iReader settings, choose **Display → Screensaver → Custom**, select `koreader_ireader_cover_setup.png`, and use **Fixed** mode. The iReader firmware must allow KOReader to write to its custom screensaver folder.
 
-This fork builds on [KOReader](https://github.com/koreader/koreader), maintained by its contributors. KOReader and its bundled components retain their respective licenses and notices. The main Thai word list and weak-word list are derived from [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) data published under CC0-1.0. See [COPYING](COPYING) and the component notices for license details.
+## About large EPUBs
 
-Report fork-specific issues in the [issue tracker](https://github.com/0xstillb/koreader-thai/issues).
+For a large book without a usable layout cache, partial rendering may display the current reading position before the full book is laid out. This depends on the document and reader settings. While background layout runs, page counts can be estimates and the book may take time to finish processing on low-memory devices.
+
+## Built on KOReader
+
+KOReader Thai is based on [KOReader](https://github.com/koreader/koreader), the open-source document reader maintained by its contributors. The Thai word lists are derived in part from [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) data published under CC0-1.0. KOReader and bundled components retain their own licenses and notices; see [COPYING](COPYING) and the component notices.
+
+Questions or issues specific to this fork? Open an issue in the [KOReader Thai tracker](https://github.com/0xstillb/koreader-thai/issues).
