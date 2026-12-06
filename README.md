@@ -21,6 +21,10 @@ A KOReader build for Android e-readers, with Thai-aware typography and tools for
 
 ---
 
+## Latest update
+
+The [December 6, 2026 release](https://github.com/0xstillb/koreader-thai/releases/tag/v2026.12.06-thai.1) includes upstream KOReader changes through commit [6974dcafc](https://github.com/koreader/koreader/commit/6974dcafc), while retaining the Thai reading features. The Android APKs use the previous release's signing certificate and have higher version codes. This release has not yet been tested on a physical device.
+
 ## A reader shaped around Thai books
 
 Thai novels deserve the same smooth page flow as every other book. KOReader Thai brings word-aware line breaks, Thai-friendly justification, and a better first view of very large EPUBs to the familiar KOReader reading experience.
@@ -72,7 +76,9 @@ Adjust these per book and screen. They are suggested starting points for Thai ju
 
 ## Set up an iReader sleep cover
 
-Install the separate [iReader Book screensaver plugin](https://github.com/0xstillb/ireaderlight.koplugin/tree/main/ireaderbookcover.koplugin) and follow its setup instructions to use the device's Book screensaver.
+The built-in Custom sleep-cover integration has been removed. To show the current KOReader book cover, install the separate [iReader Book screensaver plugin](https://github.com/0xstillb/ireaderlight.koplugin/tree/main/ireaderbookcover.koplugin). Copy its folder into `koreader/plugins/`, restart KOReader, and enable it under **Tools → More tools → iReader Book screensaver**. In iReader settings, select **Display → Screensaver → Book**. See the plugin README for details and compatibility.
+
+The same [iReader plugin collection](https://github.com/0xstillb/ireaderlight.koplugin) also includes frontlight brightness, warmth, and preset controls.
 
 ## About large EPUBs
 

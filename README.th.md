@@ -21,6 +21,10 @@ KOReader สำหรับเครื่องอ่าน Android พร้�
 
 ---
 
+## อัปเดตล่าสุด
+
+[รุ่นวันที่ 6 ธันวาคม 2026](https://github.com/0xstillb/koreader-thai/releases/tag/v2026.12.06-thai.1) ซิงก์ KOReader upstream ถึง commit [6974dcafc](https://github.com/koreader/koreader/commit/6974dcafc) และคงฟีเจอร์อ่านภาษาไทยไว้ APK ใช้ certificate เดียวกับรุ่นก่อนและมี version code สูงกว่า โดยรุ่นนี้ยังไม่ได้ทดสอบบนเครื่องจริง
+
 ## ออกแบบมาเพื่ออ่านหนังสือภาษาไทย
 
 นิยายภาษาไทยควรจัดบรรทัดให้อ่านต่อเนื่องได้อย่างเป็นธรรมชาติ KOReader Thai เพิ่มการตัดบรรทัดตามคำ การจัดข้อความไทยชิดขอบ และช่วยให้เห็นตำแหน่งที่กำลังอ่านใน EPUB เล่มใหญ่มากได้ก่อนจัดหน้าทั้งเล่มเสร็จ ทั้งหมดนี้อยู่ในประสบการณ์การอ่านที่คุ้นเคยของ KOReader
@@ -72,7 +76,9 @@ APK นี้ติดตั้งแบบ sideload และไม่ได้
 
 ## ตั้งค่าปกพักหน้าจอ iReader
 
-ติดตั้ง [ปลั๊กอิน iReader Book screensaver](https://github.com/0xstillb/ireaderlight.koplugin/tree/main/ireaderbookcover.koplugin) แยก แล้วทำตามคู่มือของปลั๊กอินเพื่อตั้งค่าหน้าพักจอของเครื่องเป็น Book
+ระบบปกพักหน้าจอแบบ Custom ที่เคยอยู่ในตัวแอปถูกถอดออกแล้ว หากต้องการแสดงปกหนังสือที่เปิดใน KOReader ให้ติดตั้ง [ปลั๊กอิน iReader Book screensaver](https://github.com/0xstillb/ireaderlight.koplugin/tree/main/ireaderbookcover.koplugin) แยก โดยคัดลอกโฟลเดอร์ปลั๊กอินไปไว้ใน `koreader/plugins/` แล้วรีสตาร์ต KOReader จากนั้นเปิดปลั๊กอินที่ **Tools → More tools → iReader Book screensaver** และเลือก **Display → Screensaver → Book** ในการตั้งค่า iReader ดูรายละเอียดและรุ่นที่รองรับใน README ของปลั๊กอิน
+
+[คลังปลั๊กอิน iReader](https://github.com/0xstillb/ireaderlight.koplugin) ยังมีปลั๊กอินควบคุมความสว่าง ไฟอุ่น และ preset ของไฟหน้าจอด้วย
 
 ## เกี่ยวกับ EPUB เล่มใหญ่
 
