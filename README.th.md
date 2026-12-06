@@ -39,7 +39,7 @@ KOReader สำหรับเครื่องอ่าน Android พร้�
     <td width="50%" valign="top"><h3>ดูข้อมูลชุดหนังสือได้ใน Library</h3><p>เมื่อมี metadata ฝังอยู่ในไฟล์ ระบบสามารถแสดงชื่อชุดหนังสือ ลำดับในชุด และภาษาใน file manager ของ KOReader</p></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><h3>ใช้ปกหนังสือบนหน้าจอพัก iReader</h3><p>แสดงปกเล่มที่กำลังอ่านบนเครื่อง iReader ที่รองรับ และปรับภาพให้เต็มพื้นที่โดยคงสัดส่วนปกไว้</p></td>
+    <td width="50%" valign="top"><h3>ใช้ปกหนังสือบนหน้าจอพัก iReader</h3><p>ติดตั้งปลั๊กอิน iReader Book screensaver แยกเพื่อแสดงปกเล่มที่กำลังอ่านบนเครื่องที่รองรับ</p></td>
     <td width="50%" valign="top"><h3>รองรับหนังสือและเครื่องอ่านหลายแบบ</h3><p>อ่าน EPUB ที่จัดหน้าใหม่ได้และ PDF แบบคงหน้า รวมถึงรูปแบบอื่นที่ KOReader รองรับ มี APK สำหรับ Android ทั้ง ARM64 และ ARM32</p></td>
   </tr>
 </table>
@@ -72,7 +72,7 @@ APK นี้ติดตั้งแบบ sideload และไม่ได้
 
 ## ตั้งค่าปกพักหน้าจอ iReader
 
-ใน KOReader เปิด **Screen → Show book cover on iReader sleep screen** แล้วเปิดหนังสือที่มีปก จากนั้นไปที่การตั้งค่า iReader เลือก **Display → Screensaver → Custom** เลือกไฟล์ `koreader_ireader_cover_setup.png` และตั้งโหมดเป็น **Fixed** เฟิร์มแวร์ iReader ต้องอนุญาตให้ KOReader เขียนไฟล์ในโฟลเดอร์ภาพพักหน้าจอแบบกำหนดเอง
+ติดตั้ง [ปลั๊กอิน iReader Book screensaver](https://github.com/0xstillb/ireaderlight.koplugin/tree/main/ireaderbookcover.koplugin) แยก แล้วทำตามคู่มือของปลั๊กอินเพื่อตั้งค่าหน้าพักจอของเครื่องเป็น Book
 
 ## เกี่ยวกับ EPUB เล่มใหญ่
 
