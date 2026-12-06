@@ -22,6 +22,7 @@ jobs:
             target: android-arm
             abi: armeabi-v7a
     env:
+      ANDROID_VERSION: 123603
       APK_ARCH: ${{ matrix.arch }}
       ANDROID_TARGET: ${{ matrix.target }}
       APK_ABI: ${{ matrix.abi }}
