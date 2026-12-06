@@ -39,7 +39,7 @@ Choose an EPUB or PDF, settle into your book, and let the reader keep working th
     <td width="50%" valign="top"><h3>Your series details stay close</h3><p>When embedded in the book, series name, series index, and language metadata can appear in KOReader's file manager.</p></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><h3>Your cover on the iReader sleep screen</h3><p>Show the current book cover on compatible iReader devices. The image is fitted to the screen while keeping the cover's proportions.</p></td>
+    <td width="50%" valign="top"><h3>iReader sleep screen</h3><p>Use the separate iReader Book screensaver plugin to show the current book cover on supported devices.</p></td>
     <td width="50%" valign="top"><h3>More books, more devices</h3><p>Read reflowable EPUBs and fixed-page PDFs alongside the other formats supported by KOReader. Android APKs are available for both ARM64 and ARM32 e-readers.</p></td>
   </tr>
 </table>
@@ -72,7 +72,7 @@ Adjust these per book and screen. They are suggested starting points for Thai ju
 
 ## Set up an iReader sleep cover
 
-In KOReader, turn on **Screen → Show book cover on iReader sleep screen** and open a book with a cover. In iReader settings, choose **Display → Screensaver → Custom**, select `koreader_ireader_cover_setup.png`, and use **Fixed** mode. The iReader firmware must allow KOReader to write to its custom screensaver folder.
+Install the separate [iReader Book screensaver plugin](https://github.com/0xstillb/ireaderlight.koplugin/tree/main/ireaderbookcover.koplugin) and follow its setup instructions to use the device's Book screensaver.
 
 ## About large EPUBs
 
