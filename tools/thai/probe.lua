@@ -1,0 +1,103 @@
+-- Run in a private scratch directory, never in the reader's real cache.
+local ffi = require("ffi")
+ffi.cdef[[
+struct timespec { long sec; long nsec; };
+int clock_gettime(int, struct timespec *);
+typedef struct { unsigned w, pixel_stride, h; size_t stride; uint8_t *data; uint8_t config; } GrayBuffer;
+]]
+local t = ffi.new("struct timespec[1]")
+local function now()
+    assert(ffi.C.clock_gettime(1, t) == 0)
+    return tonumber(t[0].sec)*1000 + tonumber(t[0].nsec)/1000000
+end
+local cre = assert(package.loadlib("./libkoreader-monolibtic.so", "luaopen_cre"))()
+local started = now()
+local cpu = os.clock()
+cre.initCache(assert(os.getenv("CACHE")), 67108864, true, tonumber(os.getenv("FACTOR")) or 40)
+cre.initHyphDict("./data/hyph/")
+cre.registerFont("fonts-thai/Sarabun/Sarabun-Regular.ttf")
+assert(cre.setThaiWordBreakDict("data/wordbreak/th_words.txt","data/wordbreak/th_weak_words.txt","data/wordbreak/th_fiction_words.txt") > 0)
+local w,h = 1264,1680
+local d = cre.newDocView(w,h,1)
+d:readDefaults()
+d:setIntProperty("crengine.render.requested_dom_version", cre.getLatestDomVersion())
+d:setIntProperty("crengine.render.block.rendering.flags", 0x7FFFFFFF)
+d:setIntProperty("crengine.style.thai.justify", 1)
+d:setIntProperty("crengine.cache.filesize.min", 65536)
+d:setStyleSheet("data/epub.css")
+d:setFontFace("Sarabun")
+d:setFontSize(38)
+local book = assert(os.getenv("BOOK"))
+local xp = os.getenv("XP")
+local before = now()
+assert(d:loadDocument(book,false))
+local loaded = now()
+local finish
+if os.getenv("WORKER") or os.getenv("GRIMMLINK") then
+    finish = dofile("compat.lua")(d,book,xp)
+else
+    d:setInitialPartialRendering(not os.getenv("FULL"),500000,xp)
+end
+d:renderDocument()
+local rendered = now()
+local partial = d:isRerenderingDelayed()
+if xp then d:gotoXPointer(xp) end
+local pixels = ffi.new("uint8_t[?]",w*h)
+local bb = ffi.new("GrayBuffer",w,w,h,w,pixels,0)
+d:drawCurrentPage(bb,false,false,false,false)
+local first = now()
+local function peak()
+    local f = assert(io.open("/proc/self/status"))
+    local kb = f:read("*a"):match("VmHWM:%s+(%d+)")
+    f:close()
+    return tonumber(kb)
+end
+local first_peak = peak()
+local first_cpu = (os.clock()-cpu)*1000
+local dark = 0
+for i=0,w*h-1,31 do if pixels[i]<200 then dark=dark+1 end end
+assert(dark > 100 and dark < w*h/32, "blank page")
+if os.getenv("DUMP") then
+    local out = assert(io.open("screen.gray","wb"))
+    out:write(ffi.string(pixels,w*h))
+    out:close()
+end
+local startpage = d:getCurrentPage()
+local turns = now()
+for page=startpage+1,startpage+5 do
+    d:gotoPage(page)
+    d:drawCurrentPage(bb,false,false,false,false)
+end
+local turn_ms = (now()-turns)/5
+print(string.format("%s partial=%s load=%.1f render=%.1f first=%.1f cpu=%.1f peakKB=%d turn=%.1f pages=%d start=%d ink=%d",
+    book,tostring(partial),loaded-before,rendered-loaded,first-started,first_cpu,first_peak,turn_ms,d:getPages(),startpage,dark))
+if finish then return finish() end
+if os.getenv("CHECK") then
+    local toc = d:getToc()
+    assert(#toc > 0)
+    local path = xp or "/body[1]/DocFragment[1]/body[1]/p[1]/text()[1].0"
+    local last = path:gsub("%.0$", ".35")
+    local text = assert(d:getTextFromXPointers(path,last,true))
+    assert(text:find("สวีหว่าน",1,true),text)
+    assert(d:getPageFromXPointer(path) > 0)
+    if xp then assert(startpage > 1) end
+    print("toc=" .. #toc .. " selected=" .. text)
+    if not partial then
+        d:setFontSize(46)
+        d:renderDocument()
+        d:gotoXPointer(path)
+        assert(d:getTextFromXPointers(path,last,false)==text)
+    end
+end
+if os.getenv("MIDPOINT") then
+    d:gotoPage(math.floor(d:getPages()/2))
+    print("XP="..d:getXPointer())
+end
+if os.getenv("FINISH") and partial then
+    local start = now()
+    d:enablePartialRerendering(false)
+    d:renderDocument()
+    d:updateTocAndPageMap()
+    print(string.format("full_ms=%.1f full_peakKB=%d final_pages=%d",now()-start,peak(),d:getPages()))
+end
+d:close()

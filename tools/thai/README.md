@@ -1,0 +1,55 @@
+# Thai EPUB performance checks
+
+Run `lua tools/thai/cache-test.lua` at the repository root. The Android workflow runs the dictionary and line-break checks in the pinned crengine checkout. Edit `cr3gui/data/wordbreak/th_fiction_words.txt` there, then run `node tests/thaiwordbreak/check_dict.js --write`. Commit the generated header and update the expected test counts after reviewing the diff. Re-pin crengine in base and base in KOReader. The generated content fingerprint covers all three lists and is independent of checkout line endings. Algorithm changes also require a version change in `ThaiWordBreak::getHash()`.
+
+## Offline ARM64 lab
+
+Use a new directory under /data/local/tmp on a test reader. The tools do not need app settings or access to a sync account.
+
+1. Run `./tools/thai/make-books.ps1 -Output <empty-directory> -Chapters 50,225,300,1000,3000,5000` in PowerShell 7. Copy the results to `books/` in the scratch directory. These are synthetic workloads using repeated prose. The image test uses repeated SVG references and does not measure high-resolution photo decoding.
+2. Extract `libluajit.so` and `libkoreader-monolibtic.so` from lib/arm64-v8a in each APK. From assets/module/koreader.7z extract data/epub.css, data/hyph, data/wordbreak, fonts-thai/Sarabun/Sarabun-Regular.ttf. Place the two flat libraries and asset trees under `old/` and `new/` respectively.
+3. Build `runner.c` using the Android NDK clang with `--target=aarch64-linux-android26 -L<directory-containing-libluajit.so> -lluajit -o probe` (put runner.c before -lluajit). Copy probe and probe.lua to both directories. Set mode 700 on both probe binaries. Place compare.sh at the scratch root. Run `sh compare.sh unique-run-name` from there. A new cache is created per round. Use LF for shell scripts.
+4. For the worker and progress checks copy compat.lua, the built frontend/apps/reader/modules/readerrolling.lua, and the installed plugin's grimmlink_progress_controller.lua, grimmlink_delivery.lua and grimmlink_tracking_controller.lua to new/. Only use trusted builds. From new/ use a fresh absolute cache directory for each test, then repeat with the same cache for warm opens.
+
+```sh
+export LD_LIBRARY_PATH=. BOOK=../books/thai-1000.epub
+mkdir tracked worker
+GRIMMLINK=1 CACHE="$PWD/tracked" XP='/body[1]/DocFragment[499]/body[1]/p[9]/text()[1].0' ./probe
+WORKER=1 CACHE="$PWD/worker" ./probe
+```
+
+The probe uses actual CRE libraries, the Sarabun font at size 38 and a 1264×1680 grayscale buffer. It measures elapsed time through the first in-memory draw, process CPU time, peak RSS and mean of five page draws. The worker test uses a real fork, shared memory and document rendering with simulated suspend/resume events. The progress test runs GrimmLink controller code with a fixture database and a local event bridge. It checks exact pagination, snapshot creation, restoring the same XPointer and page, and rejection of numeric-only EPUB locations. No server traffic is sent. This excludes Android UI startup, physical E-Ink refreshes and server-side conflict resolution.
+
+## Ocean 5 Pro, 2026-12-20
+
+Android 14, MT8781V/NA, 6 × 2.0 GHz and 2 × 2.2 GHz maximum frequencies. MemTotal 4,005,076 KiB. Initial MemAvailable 2,269,280 KiB. 43 GiB free on the data volume. USB powered, 100% battery and 26°C at both readings. Discharge on battery remains unmeasured.
+
+Synthetic results below are medians of three runs on the installed Dec 6 engine and the P1–6 ARM64 engine (crengine c40658ec). The open times include dictionary and font initialization. Exact tracking was tested separately. Smaller is better.
+
+| Fixture | First draw ms, old → new | Mean turn ms, old → new | Peak KiB, old → new |
+|---|---:|---:|---:|
+| 50 | 139.9 → 139.2 | 8.8 → 8.9 | 53172 → 53292 |
+| 225 | 368.9 → 117.1 | 8.9 → 8.7 | 54956 → 54520 |
+| 300 | 128.3 → 129.2 | 8.4 → 8.7 | 54996 → 55260 |
+| 1000 | 264.1 → 262.2 | 9.2 → 9.3 | 62084 → 61960 |
+| 3000 | 679.3 → 679.8 | 10.8 → 11.0 | 81440 → 81656 |
+| 5000 | 1168.3 → 1161.6 | 12.4 → 12.9 | 100236 → 100364 |
+| Single XHTML 300 | 439.6 → 442.9 | 9.0 → 9.4 | 55208 → 55116 |
+| Mixed scripts | 161.1 → 161.4 | 8.2 → 8.4 | 53328 → 53060 |
+| SVG | 105.0 → 105.5 | 8.8 → 8.7 | 54948 → 55196 |
+| Resume 1000 | 262.6 → 263.3 | 9.6 → 9.8 | 61964 → 61944 |
+| Warm 1000 | 109.6 → 109.7 | 9.8 → 10.0 | 56688 → 56884 |
+
+Only the 225-chapter fixture crossed the new partial rendering threshold. For 5000 chapters the load alone took 972 ms. There is no demonstrated 30% gain for large books, nor a general reduction in page turn latency or peak RAM. The ARM64 standalone segmenter benchmark went from 43.03 to 44.12 ns/character (+2.5%). Edge storage fell from 24 to 12 bytes per entry. The 650 generated subject/action pairs check one boundary per combination. They do not constitute an independently annotated corpus.
+
+GrimmLink v4.1.1 tracked EPUBs use full pagination before ReaderReady. Opening at fragment 110 and moving five pages yielded the same page, XPointer and percentage after restoring a snapshot on cold and warm runs.
+
+| Chapters | First ms | Warm ms | Position |
+|---|---:|---:|---|
+| 225 | 377.8 | 89.3 | 95/185, 51.4% |
+| 1000 | 1420.3 | 113.8 | 95/819, 11.6% |
+| 5000 | 6957.2 | 286.6 | 95/4091, 2.3% |
+
+The old 1000-chapter layout cache was rejected on style mismatch. Rebuilding it preserved the fragment 499 test location, then page 414/819 after five turns. A 3000-chapter background job saved its layout after simulated suspend/resume. Combined sampled PSS reached 75005 KiB. Cache factor 5 triggered a storage warning on the same full book. Factors 10, 15, 20, 30 and 40 completed without that warning. The normal default remains 40 on this device.
+
+Before a stable rollout, check real library sessions with the adapter, highlights, links/footnotes, actual suspend and wake, battery discharge, and a large non-synthetic novel. The APK tests do not cover these end-to-end.
