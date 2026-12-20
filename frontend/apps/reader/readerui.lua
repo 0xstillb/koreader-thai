@@ -331,7 +331,8 @@ function ReaderUI:init()
         -- make sure we render document first before calling any callback
         self:registerPostInitCallback(function()
             local start_time = time.now()
-            if not self.document:loadDocument() then
+            local ahead, force = self.rolling:epubLoadOptions(self.doc_settings)
+            if not self.document:loadDocument(nil, ahead, force) then
                 self:dealWithLoadDocumentFailure()
             end
             self:updateOpeningProgress(50)

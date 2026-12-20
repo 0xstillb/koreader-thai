@@ -371,7 +371,64 @@ local function needsExactProgress(ui, config)
     return true
 end
 
+-- Zero is a valid lookahead budget. False keeps the original loader.
+function ReaderRolling:epubLoadOptions(config)
+    local doc = self.ui.document
+    local mode = G_reader_settings:readSetting("epub_lazy_loading", "auto")
+    if mode == "off" or not doc.file or not doc.file:lower():match("%.epub$")
+            or not doc._document or not doc._document.getEpubImportStats
+            or not self.partial_rerendering or self.ui.reloading
+            or (not self.xpointer and config:has("last_percent"))
+            or needsExactProgress(self.ui, config) then
+        return false
+    end
+    local ahead = 0
+    if Device:isAndroid() then
+        local free, total = require("util").calcFreeMem()
+        local mib = 1024*1024
+        if free and total and free >= 256*mib and total >= 1024*mib then
+            ahead = free >= 512*mib and total >= 2048*mib and 2 or 1
+        end
+    end
+    return ahead, mode == "on"
+end
+
+-- Tracking can be switched on after ReaderReady. Scope the adapter to this
+-- instance and retain the exact XPointer even when totals are provisional.
+function ReaderRolling:guardEpubProgress()
+    local plugin = self.ui.grimmlink
+    if not plugin or plugin._epub_page_guard or type(plugin.getCurrentPageInfo) ~= "function" then return end
+    local pageInfo = plugin.getCurrentPageInfo
+    plugin.getCurrentPageInfo = function(instance, ...)
+        local ui = instance.ui
+        local doc = ui and ui.document
+        if doc and doc.file and doc.file:lower():match("%.epub$")
+                and ((ui.rolling and ui.rolling.rendering_state)
+                    or (doc.isRerenderingDelayed and doc:isRerenderingDelayed())) then
+            return nil, nil
+        end
+        return pageInfo(instance, ...)
+    end
+    plugin._epub_page_guard = true
+end
+
+-- Text ranges need final coordinates. Finish once before the search dialog
+-- forks its own worker, so results and selections use the same layout.
+function ReaderRolling:prepareEpubSearch()
+    local doc = self.ui.document
+    if not doc._lazy_epub or not (self.rendering_state or doc:isRerenderingDelayed()) then return end
+    self:tearDownRerenderingAutomation()
+    self._background_render_state = nil
+    self.background_render_percent = nil
+    self.rendering_state = nil
+    doc:enablePartialRerendering(false)
+    doc:render()
+    doc._lazy_epub = false
+    self:updatePos(true)
+end
+
 function ReaderRolling:onPreRenderDocument(config)
+    self:guardEpubProgress()
     self._exact_progress = needsExactProgress(self.ui, config)
     if self._exact_progress then
         logger.dbg("GrimmLink: use complete EPUB pagination before starting the reading session")
@@ -490,6 +547,32 @@ function ReaderRolling:addToMainMenu(menu_items)
                 })
             end,
             help_text = hide_nonlinear_text,
+        }
+    end
+    if self.ui.document.file and self.ui.document.file:lower():match("%.epub$")
+            and self.ui.document._document and self.ui.document._document.getEpubImportStats then
+        local options = {}
+        local thai = (G_reader_settings:readSetting("language") or ""):match("^th")
+        for _,item in ipairs({
+            {"auto", thai and "อัตโนมัติ (EPUB ขนาดใหญ่)" or _("Automatic (large EPUBs)")},
+            {"on", thai and "เปิด" or _("On")},
+            {"off", thai and "ปิด" or _("Off")},
+        }) do
+            local value = item[1]
+            table.insert(options, {
+                text = item[2],
+                radio = true,
+                checked_func = function()
+                    return G_reader_settings:readSetting("epub_lazy_loading", "auto") == value
+                end,
+                callback = function() G_reader_settings:saveSetting("epub_lazy_loading", value) end,
+            })
+        end
+        menu_items.epub_lazy_loading = {
+            text = thai and "โหลด EPUB ทีละบท (Lazy Loading)" or _("EPUB lazy loading"),
+            help_text = thai and "มีผลเมื่อเปิดหนังสือครั้งถัดไป ต้องเปิดการจัดหน้าบางส่วนไว้ หนังสือที่ GrimmLink ติดตามจะจัดหน้าครบก่อนซิงก์ เมื่อค้นหาจะจัดหน้าทั้งเล่ม"
+                or _("Applies on the next open. Requires partial renderings. Tracked GrimmLink books use exact pagination. Searching completes the layout."),
+            sub_item_table = options,
         }
     end
     menu_items.partial_rerendering = {
@@ -1832,7 +1915,7 @@ function ReaderRolling:setupRerenderingAutomation()
         -- :getTime(), although not accurate, should be good enough, see:
         -- https://github.com/koreader/koreader/issues/9087#issuecomment-1419852952
         last_input_event_time = UIManager:getTime()
-        if Device:isAndroid() and self._current_rerendering_pid and self._background_render_state then
+        if Device:isAndroid() and not self._layout_suspended and self._current_rerendering_pid and self._background_render_state then
             self._background_render_state[WORKER.YIELD] = 1
         end
     end
@@ -1903,7 +1986,7 @@ function ReaderRolling:setupRerenderingAutomation()
                 local top_widget = UIManager:getTopmostVisibleWidget() or {}
                 if top_widget.name == "ReaderUI" and not self._layout_suspended then
                     if not next_step_not_before then -- start counting from now
-                        next_step_not_before = UIManager:getTime() + time.s(3)
+                        next_step_not_before = UIManager:getTime() + time.s(self.ui.document._lazy_epub and 5 or 3)
                     else
                         if UIManager:getTime() >= next_step_not_before
                                 and (not Device:isAndroid() or UIManager:getTime() >= last_input_event_time + time.ms(750)) then
@@ -2102,6 +2185,17 @@ function ReaderRolling:_rerenderInBackground()
                 state[WORKER.CACHE_SAVED] = 1
             end
         end)
+        local engine = document._document
+        if engine.importEpubBatch then
+            repeat
+                while state[WORKER.YIELD] == 2 do
+                    if ffi.C.getppid() ~= koreader_pid then return end
+                    ffiutil.usleep(250000)
+                end
+                if ffi.C.getppid() ~= koreader_pid then return end
+                if state[WORKER.YIELD] == 1 then ffiutil.usleep(20000) end
+            until not engine:importEpubBatch()
+        end
         document:enablePartialRerendering(false)
         document._document:renderDocument()
         document._document:updateTocAndPageMap()

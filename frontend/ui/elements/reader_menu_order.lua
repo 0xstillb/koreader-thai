@@ -87,6 +87,7 @@ local order = {
         "language_support",
         "----------------------------",
         "partial_rerendering",
+        "epub_lazy_loading",
     },
     device = {
         "keyboard_layout",

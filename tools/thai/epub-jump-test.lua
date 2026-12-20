@@ -2,6 +2,7 @@
 local function noop() end
 local function identity(x) return x end
 local modules = {
+    device={isAndroid=function() return true end},
     ["ui/widget/container/inputcontainer"] = {extend=function(_, t) return t end},
     ["ui/event"] = {new=function(_, name, value) return {name, value} end},
     ["ui/time"] = {s=identity, ms=identity},
@@ -160,7 +161,6 @@ test("direct document fallback also rejects missing EPUB targets",function()
     d:gotoXPointer(xp(50))
     assert(moves==1)
 end)
-modules.device={isAndroid=function() return true end}
 local available,total_ram=768,4096
 modules.util={calcFreeMem=function() return available*1048576,total_ram*1048576 end}
 local mode

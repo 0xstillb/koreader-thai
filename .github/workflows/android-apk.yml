@@ -22,8 +22,8 @@ jobs:
             target: android-arm
             abi: armeabi-v7a
     env:
-      ANDROID_VERSION: 123610
-      ANDROID_NAME: v2026.12.20-thai.7
+      ANDROID_VERSION: 123611
+      ANDROID_NAME: v2026.12.20-thai.8
       APK_ARCH: ${{ matrix.arch }}
       ANDROID_TARGET: ${{ matrix.target }}
       APK_ABI: ${{ matrix.abi }}
@@ -91,7 +91,7 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
           ./kodev release "${ANDROID_TARGET}"
 
-      - name: Sign APK
+      - name: Prepare unsigned APK for pinned local signing
         run: |
           set -euo pipefail
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -103,32 +103,15 @@ jobs:
             'META-INF/com/android/build/gradle/app-metadata.properties' \
             'META-INF/version-control-info.textproto' \
             'META-INF/*.kotlin_module' || true
-          keytool -genkeypair \
-            -keystore "${RUNNER_TEMP}/koreader-thai-debug.keystore" \
-            -storepass android \
-            -keypass android \
-            -alias androiddebugkey \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-thai-aligned.apk"
-          "${build_tools}/apksigner" sign \
-            --ks "${RUNNER_TEMP}/koreader-thai-debug.keystore" \
-            --ks-key-alias androiddebugkey \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --out "koreader-thai-android-${APK_ARCH}.apk" \
-            "${RUNNER_TEMP}/koreader-thai-aligned.apk"
-          "${build_tools}/apksigner" verify --verbose --print-certs "koreader-thai-android-${APK_ARCH}.apk"
+          # Never generate a per-run certificate. Only distribute the output
+          # of tools/thai/sign-update.ps1 after checking its signing identity.
+          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "koreader-thai-android-${APK_ARCH}.apk.unsigned"
+          "${build_tools}/zipalign" -c -p 4 "koreader-thai-android-${APK_ARCH}.apk.unsigned"
 
       - name: Verify bundled fonts, Thai assets and runtime
         run: |
           set -euo pipefail
-          apk="koreader-thai-android-${APK_ARCH}.apk"
+          apk="koreader-thai-android-${APK_ARCH}.apk.unsigned"
           entries="$(unzip -Z1 "${apk}")"
           grep -Eq "^lib/${APK_ABI}/[^/]+[.]so$" <<< "${entries}"
           if grep -Eq '/lib(onnxruntime|thai|datrie)[^/]*[.]so$' <<< "${entries}"; then
@@ -145,8 +128,8 @@ jobs:
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
 
-      - name: Upload APK
+      - name: Upload unsigned input
         uses: actions/upload-artifact@v7
         with:
-          name: koreader-thai-android-${{ matrix.arch }}-apk
-          path: koreader-thai-android-${{ matrix.arch }}.apk
+          name: koreader-thai-android-${{ matrix.arch }}-unsigned
+          path: koreader-thai-android-${{ matrix.arch }}.apk.unsigned

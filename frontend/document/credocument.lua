@@ -321,13 +321,15 @@ function CreDocument:setupDefaultView()
     end
 end
 
-function CreDocument:loadDocument(full_document)
+function CreDocument:loadDocument(full_document, ahead, force)
     if not self._loaded then
         local only_metadata = full_document == false
         logger.dbg("CreDocument: loading document...")
         local started = time.now()
         if not only_metadata then self._opening_started = started end
-        if self._document:loadDocument(self.file, only_metadata) then
+        local lazy = not only_metadata and type(ahead) == "number"
+        if self._document:loadDocument(self.file, only_metadata, lazy, ahead or 0, force == true) then
+            self._lazy_epub = lazy
             self._loaded = true
             logger.dbg("ThaiPerf load_ms", time.to_ms(time.since(started)), "metadata", only_metadata)
         else

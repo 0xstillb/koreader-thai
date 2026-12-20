@@ -674,6 +674,7 @@ end
 
 -- if case == true or nil, the search is case insensitive
 function ReaderSearch:search(pattern, origin, search_type, case_insensitive)
+    if self.ui.rolling then self.ui.rolling:prepareEpubSearch() end
     logger.dbg("search pattern", pattern)
     local direction = self.direction
     local page = self.view.state.page
@@ -747,6 +748,7 @@ function ReaderSearch:searchNext(pattern, direction, search_type, case_insensiti
 end
 
 function ReaderSearch:findAllText(search_text)
+    if self.ui.rolling then self.ui.rolling:prepareEpubSearch() end
     local search_flags = self.current_search_type.flags
     if self.whole_words then
         if self.ui.rolling then
