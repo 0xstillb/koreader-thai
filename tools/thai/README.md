@@ -85,3 +85,11 @@ BOOK=books/single-600.epub sh jump.sh flat
 The reference run obtains real XPointers at pages 50, 300, the penultimate page and page 10. Tests open with separate cache directories in both page and scroll modes. Check the target rectangle after drawing, since page numbers are provisional under partial rendering. Ordinary sessions also exercise ToC navigation, Thai text selection, restoration of a saved location, and page turns in page mode.
 
 The absent, disabled and untracked cases have no plugin dependency. The handoff case invokes the plugin's apply function offline against an already partial layout. It is a test of the jump event only. A tracked session still uses exact pagination before the plugin starts. The upper bound on partial layouts detects accidental sequential layout, but does not measure ZIP reads or DOM imports.
+
+## Experimental deferred EPUB import
+
+Copy `lazy.sh` alongside the navigation scripts above. Use the generated `thai-5000.epub`, `thai-50.epub` and `single-300.epub` under `books/`. Run `sh lazy.sh fresh-name` in the isolated directory. The final line must say `OK lazy import, fallback and worker cache`.
+
+The probe passes an optional boolean to the native document loader. Ordinary opens keep their existing behavior. The native counters report spine items opened by the chapter importer and placeholders still pending. They exclude archive metadata, navigation and other resource reads. A full reference supplies destinations and page count for the specific font and viewport. The test does not pre-resolve a remote destination before calling the plugin.
+
+The experiment requires a modern DOM and at least 500 unique linear XHTML entries, each at most 1 MiB. Size estimates are only for initial layout. The worker must import all remaining items before saving. Check both a cold reopen after an early close and an exact warm reopen from the worker cache. Keep this opt-in confined to the probe while whole-book search, navigation to internal anchors, malformed chapters and concurrent foreground reads during worker import remain unqualified.

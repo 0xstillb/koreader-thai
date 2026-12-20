@@ -45,6 +45,7 @@ local before = now()
 if os.getenv("JUMP_SCROLL") then d:setViewMode(0) end
 local case = os.getenv("JUMP_CASE")
 local lazy = os.getenv("LAZY") and case ~= "reference" and case ~= "tracked"
+    and not (live or os.getenv("GRIMMLINK"))
 assert(d:loadDocument(book,false,lazy and true or false))
 local loaded = now()
 local finish
@@ -69,6 +70,22 @@ local function peak()
 end
 local first_peak = peak()
 local first_cpu = (os.clock()-cpu)*1000
+if os.getenv("EXPECT_IMPORT") then
+    local opened,pending=d:getEpubImportStats()
+    local policy=os.getenv("EXPECT_IMPORT")
+    print("import",policy,opened,pending)
+    if policy=="warm" then
+        assert(not partial and opened==0 and pending==0, "expected complete cache hit")
+    elseif policy=="deferred" then
+        assert(partial and opened>0 and opened<=8 and opened+pending==5000,"expected deferred import")
+    else
+        assert(opened==tonumber(policy) and pending==0,"expected full spine import")
+    end
+    if os.getenv("EXPECTED_PAGES") then
+        assert(d:getPages()==tonumber(os.getenv("EXPECTED_PAGES")), "pagination differs from eager reference")
+    end
+    if xp then assert(d:isXPointerInCurrentPage(xp),"wrong first page after resume") end
+end
 local dark = 0
 for i=0,w*h-1,31 do if pixels[i]<200 then dark=dark+1 end end
 assert(dark > 100 and dark < w*h/32, "blank page")

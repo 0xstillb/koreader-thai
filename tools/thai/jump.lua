@@ -58,7 +58,11 @@ return function(d,r,config,case)
             local count=0
             for line in io.lines(fixture) do
                 local n,target=line:match("^(%d+) (.+)$")
-                assert(target and d:isXPointerInDocument(target))
+                -- Resolving the destination here would pre-load the chapter
+                -- and hide failures in the real event or plugin path.
+                assert(target)
+                local start=os.clock()
+                local before=os.getenv("LAZY") and d:getEpubImportStats()
                 if case=="tracked" or case=="handoff" then
                     assert(ui.grimmlink:applyRemoteProgress({fileFormat="EPUB",location=target,progress=target}))
                 else
@@ -66,6 +70,13 @@ return function(d,r,config,case)
                 end
                 d:drawCurrentPage(bb,false,false,false,false)
                 assert(d:isXPointerInCurrentPage(target),"missed page "..n.." at "..target)
+                if before then
+                    local opened=d:getEpubImportStats()
+                    if case=="handoff" then
+                        print("remote",n,"reads",opened-before,"cpu_ms",math.floor((os.clock()-start)*1000))
+                    end
+                    if partial then assert(opened-before<=8,"unbounded reads for page "..n) end
+                end
                 assert(r.xpointer==target)
                 if not partial and not scroll then assert(d:getCurrentPage()==tonumber(n)) end
                 count=count+1
@@ -77,7 +88,9 @@ return function(d,r,config,case)
                 assert(d:getPartialRerenderingsCount()<32,"unbounded chapter layout")
             end
             local old,old_page=r.xpointer,d:getCurrentPage()
+            local before=os.getenv("LAZY") and d:getEpubImportStats()
             assert(not r:onGotoXPointer("/body[1]/DocFragment[999999]/body[1]/p[1]/text()[1].0"))
+            if before then assert(d:getEpubImportStats()==before,"invalid target opened a chapter") end
             assert(old==r.xpointer and old_page==d:getCurrentPage())
             if case~="tracked" and case~="handoff" then
                 local saved=r:getBookLocation()
@@ -102,6 +115,7 @@ return function(d,r,config,case)
             end
         end
         if os.getenv("LAZY") then
+            assert(d.getEpubImportStats, "missing native EPUB import counters")
             local opened,pending=d:getEpubImportStats()
             if partial then
                 print("after jumps",opened,pending)
@@ -111,13 +125,24 @@ return function(d,r,config,case)
                     d:enablePartialRerendering(false)
                     d:renderDocument()
                     opened,pending=d:getEpubImportStats()
-                    assert(opened==5000 and pending==0 and d:getPages()==4091,"incomplete full layout")
+                    assert(opened==5000 and pending==0,"incomplete full import")
+                    if not scroll then
+                        local f=assert(io.open(fixture..".pages"))
+                        local expected=tonumber(f:read("*l"))
+                        f:close()
+                        assert(d:getPages()==expected,"full layout page count changed")
+                    end
                     d:gotoXPointer(target)
                     d:drawCurrentPage(bb,false,false,false,false)
                     assert(d:isXPointerInCurrentPage(target),"lost target during full layout")
                 end
             else
                 assert(opened==5000 and pending==0,"expected complete book")
+                if case=="reference" then
+                    local f=assert(io.open(fixture..".pages","w"))
+                    f:write(d:getPages(),"\n")
+                    f:close()
+                end
             end
         end
         print("OK",case,r.view.view_mode,"partial",partial,"layouts",d:getPartialRerenderingsCount())
