@@ -46,7 +46,7 @@ if os.getenv("JUMP_SCROLL") then d:setViewMode(0) end
 local case = os.getenv("JUMP_CASE")
 local lazy = os.getenv("LAZY") and case ~= "reference" and case ~= "tracked"
     and not (live or os.getenv("GRIMMLINK"))
-assert(d:loadDocument(book,false,lazy and true or false))
+assert(d:loadDocument(book,false,lazy and true or false,tonumber(os.getenv("PREFETCH")) or 0,os.getenv("FORCE_LAZY")~=nil))
 local loaded = now()
 local finish
 if os.getenv("JUMP_CASE") or os.getenv("WORKER") or os.getenv("GRIMMLINK") or live then
@@ -70,6 +70,11 @@ local function peak()
 end
 local first_peak = peak()
 local first_cpu = (os.clock()-cpu)*1000
+if os.getenv("AB_TEST") then
+    dofile("ab.lua")(d,bb,book)
+    assert(pixels[0]>=0)
+    return
+end
 if os.getenv("EXPECT_IMPORT") then
     local opened,pending=d:getEpubImportStats()
     local policy=os.getenv("EXPECT_IMPORT")

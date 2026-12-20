@@ -35,6 +35,15 @@ function New-SampleBook([int]$Count, [string]$Kind) {
             [void]$manifest.Append(('<item id="c{0}" href="{0}.xhtml" media-type="application/xhtml+xml"/>' -f $i))
             [void]$spine.Append(('<itemref idref="c{0}"/>' -f $i))
             $anchor = ''
+            if ($Kind -eq 'dense') {
+                [void]$body.Replace("<p>$i.5 ", ('<p id="section">{0}.5 ' -f $i))
+                $anchor = '#section'
+                if ($i -eq 1) { [void]$body.Append('<p><a href="420.xhtml#section">Jump</a></p>') }
+            }
+            if ($Kind -eq 'broken' -and $i -eq 250) {
+                Add-BookText "$i.xhtml" 'invalid chapter without html'
+                continue
+            }
             if ($Kind -eq 'anchor' -and $i -eq 250) {
                 [void]$body.Replace('<p>250.5 ', '<p id="section">250.5 ')
                 $anchor = '#section'
@@ -55,3 +64,6 @@ New-SampleBook 100 'styles'
 New-SampleBook 50 'mixed'
 New-SampleBook 20 'images'
 New-SampleBook 500 'anchor'
+New-SampleBook 500 'dense'
+New-SampleBook 500 'broken'
+New-SampleBook 500 'styles'

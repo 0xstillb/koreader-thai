@@ -160,5 +160,66 @@ test("direct document fallback also rejects missing EPUB targets",function()
     d:gotoXPointer(xp(50))
     assert(moves==1)
 end)
+modules.device={isAndroid=function() return true end}
+local available,total_ram=768,4096
+modules.util={calcFreeMem=function() return available*1048576,total_ram*1048576 end}
+local mode
+env.G_reader_settings.readSetting=function(_,key,default)
+    if key=="epub_lazy_loading" then return mode or default end
+end
+for _,spec in ipairs({
+    {"default",nil,nil,2}, {"off","off",nil,false}, {"on","on",nil,2},
+    {"disabled","auto",{enabled=false},2}, {"tracked","on",tracking(true),false},
+    {"unknown","on",tracking(nil),false}, {"untracked","auto",tracking(false),2},
+    {"low RAM","auto",nil,0,200}, {"mid RAM","auto",nil,1,400},
+}) do
+    test("lazy policy "..spec[1],function()
+        local r,d=reader()
+        mode,available=spec[2],spec[5] or 768
+        r.ui.grimmlink=spec[3]
+        d._document={getEpubImportStats=noop}
+        local level,force=r:epubLoadOptions(config)
+        assert(level==spec[4])
+        if level then assert(force==(mode=="on")) end
+    end)
+end
+test("no lazy override of reload, legacy progress, other formats or old native library",function()
+    local r,d=reader()
+    mode="on"
+    assert(not r:epubLoadOptions(config))
+    d._document={getEpubImportStats=noop}
+    r.ui.reloading=true
+    assert(not r:epubLoadOptions(config))
+    r.ui.reloading=nil
+    r.xpointer=nil
+    assert(not r:epubLoadOptions({has=function() return true end}))
+    d.file="example.fb2"
+    assert(not r:epubLoadOptions(config))
+end)
+test("mid-session sync suppresses provisional page totals only",function()
+    local r,d=reader()
+    local plugin={getCurrentPageInfo=function() return 5,9 end}
+    r.ui.grimmlink=plugin
+    plugin.ui=r.ui
+    function d:isRerenderingDelayed() return true end
+    r:guardEpubProgress()
+    assert(plugin:getCurrentPageInfo()==nil)
+    r.rendering_state=nil
+    function d:isRerenderingDelayed() return false end
+    local page,pages=plugin:getCurrentPageInfo()
+    assert(page==5 and pages==9)
+end)
+test("search completes partial layout once and keeps bookmark",function()
+    local r,d=reader()
+    local order={}
+    d._lazy_epub=true
+    function r:tearDownRerenderingAutomation() order[#order+1]="stop" end
+    function d:enablePartialRerendering(b) assert(not b) order[#order+1]="disable" end
+    function d:render() order[#order+1]="render" end
+    function r:updatePos(force) assert(force) order[#order+1]="refresh" end
+    r:prepareEpubSearch()
+    r:prepareEpubSearch()
+    assert(table.concat(order,",")=="stop,disable,render,refresh" and r.xpointer==xp(1))
+end)
 print(total-failed.." passed, "..failed.." failed")
 assert(failed==0)
