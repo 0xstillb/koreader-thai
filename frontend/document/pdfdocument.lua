@@ -20,6 +20,9 @@ local PdfDocument = Document:extend{
 }
 
 function PdfDocument:init()
+    -- MuPDF also opens CBR and other formats. Only PDF and CBZ default to whole pages.
+    local suffix = util.getFileNameSuffix(self.file):lower()
+    self.prefer_full_page = suffix == "pdf" or suffix == "cbz"
     if not pdf then pdf = require("ffi/mupdf") end
     self.koptinterface = require("document/koptinterface")
     self.koptinterface:setDefaultConfigurable(self.configurable)

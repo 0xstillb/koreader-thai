@@ -18,6 +18,11 @@ function ReaderConfig:init()
         self.options = CreOptions
     end
     self.configurable:loadDefaults(self.options)
+    if self.document.prefer_full_page then
+        -- Apply before ReaderView reads the scroll mode. Saved book settings still win.
+        self.configurable.page_scroll = G_reader_settings:readSetting("kopt_page_scroll") or 0
+        self.configurable.zoom_mode_type = G_reader_settings:readSetting("kopt_zoom_mode_type") or 2
+    end
 
     self:registerKeyEvents()
     self:initGesListener()

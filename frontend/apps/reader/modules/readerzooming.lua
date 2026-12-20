@@ -215,6 +215,15 @@ function ReaderZooming:_updateConfigurable(zoom_mode)
     return zoom_mode_genus, zoom_mode_type
 end
 
+function ReaderZooming:initialZoomMode(document, config)
+    local genus = config:readSetting("kopt_zoom_mode_genus") or G_reader_settings:readSetting("kopt_zoom_mode_genus")
+    local fit = config:readSetting("kopt_zoom_mode_type") or G_reader_settings:readSetting("kopt_zoom_mode_type")
+    if document.prefer_full_page then
+        return self:combo_to_mode(genus or 4, fit or 2)
+    end
+    return self:combo_to_mode(genus or 3, fit)
+end
+
 function ReaderZooming:onReadSettings(config)
     -- If we have a composite zoom_mode stored, use that
     local zoom_mode = config:readSetting("zoom_mode")
@@ -228,12 +237,7 @@ function ReaderZooming:onReadSettings(config)
         config:saveSetting("kopt_zoom_mode_type", zoom_mode_type)
     else
         -- Otherwise, build it from the split genus & type settings
-        local zoom_mode_genus = config:readSetting("kopt_zoom_mode_genus")
-                             or G_reader_settings:readSetting("kopt_zoom_mode_genus")
-                             or 3 -- autocrop is default then pagewidth will be the default as well
-        local zoom_mode_type = config:readSetting("kopt_zoom_mode_type")
-                            or G_reader_settings:readSetting("kopt_zoom_mode_type")
-        zoom_mode = self:combo_to_mode(zoom_mode_genus, zoom_mode_type)
+        zoom_mode = self:initialZoomMode(self.document, config)
 
         -- Validate it
         zoom_mode = self.zoom_mode_label[zoom_mode] and zoom_mode or self.DEFAULT_ZOOM_MODE
