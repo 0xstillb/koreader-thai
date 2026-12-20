@@ -100,9 +100,9 @@ function CreDocument.cacheInit()
         if available and total then
             local mib = 1024 * 1024
             if available < 256*mib or total < 1024*mib then
-                factor = 10
+                factor = 6
             elseif available < 512*mib or total < 2048*mib then
-                factor = 20
+                factor = 12
             end
         end
     end
