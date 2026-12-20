@@ -71,16 +71,17 @@ return function(d, book, xp, live)
             for i=1,300 do
                 combined=math.max(combined,pss("self")+pss(pid))
                 if state[0] == 100 then break end
-                if os.getenv("LAZY") and i<=10 then
+                if os.getenv("LAZY") and i<=100 then
                     -- Read different XHTML entries while the fork is importing
                     -- the rest of the same archive. Verify the chapter identity.
                     local chapter=4500-37*i
                     local path="/body[1]/DocFragment["..chapter.."]/body[1]/p[1]/text()[1].0"
                     local stop=path:gsub("%.0$", ".35")
                     local text=d:getTextFromXPointers(path,stop,false)
-                    assert(text and text:find(chapter..".1 ",1,true),"wrong foreground text during import")
+                    assert(text and text:find(chapter..".1 ",1,true),
+                        "expected chapter "..chapter.." during import, got "..tostring(text))
                 end
-                ffi.C.usleep(100000)
+                ffi.C.usleep(os.getenv("LAZY") and i<=100 and 10000 or 100000)
             end
             assert(state[0]==100, "worker timed out")
             d:close()

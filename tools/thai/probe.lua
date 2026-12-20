@@ -149,6 +149,12 @@ end
 if os.getenv("CHECK") then
     local toc = d:getToc()
     assert(#toc > 0)
+    if os.getenv("CHECK_ANCHOR") then
+        assert(#toc==500,"missing internal ToC target")
+        local dest=assert(toc[250].xpointer)
+        assert(dest:find("DocFragment[250]",1,true) and dest:find("/p[5]",1,true),dest)
+        assert(d:isXPointerInDocument(dest))
+    end
     local path = xp or "/body[1]/DocFragment[1]/body[1]/p[1]/text()[1].0"
     local last = path:gsub("%.0$", ".35")
     local text = assert(d:getTextFromXPointers(path,last,true))

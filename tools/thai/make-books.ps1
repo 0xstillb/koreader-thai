@@ -34,7 +34,12 @@ function New-SampleBook([int]$Count, [string]$Kind) {
             if ($Kind -eq 'single' -and $i -lt $Count) { continue }
             [void]$manifest.Append(('<item id="c{0}" href="{0}.xhtml" media-type="application/xhtml+xml"/>' -f $i))
             [void]$spine.Append(('<itemref idref="c{0}"/>' -f $i))
-            [void]$nav.Append(('<li><a href="{0}.xhtml">{0}</a></li>' -f $i))
+            $anchor = ''
+            if ($Kind -eq 'anchor' -and $i -eq 250) {
+                [void]$body.Replace('<p>250.5 ', '<p id="section">250.5 ')
+                $anchor = '#section'
+            }
+            [void]$nav.Append(('<li><a href="{0}.xhtml{1}">{0}</a></li>' -f $i,$anchor))
             $style = if ($Kind -eq 'styles') { '<style>p { margin-left: 2em; text-indent: 1em } h1 { text-align: right }</style>' } else { '' }
             Add-BookText "$i.xhtml" ('<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="th"><head><title>{0}</title>{2}</head><body>{1}</body></html>' -f $i,$body,$style)
             [void]$body.Clear()
@@ -49,3 +54,4 @@ New-SampleBook 600 'single'
 New-SampleBook 100 'styles'
 New-SampleBook 50 'mixed'
 New-SampleBook 20 'images'
+New-SampleBook 500 'anchor'

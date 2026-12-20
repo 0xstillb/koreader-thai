@@ -27,4 +27,6 @@ for sample in thai-50 single-300; do
     if [ "$sample" = single-300 ]; then count=1; fi
     BOOK="books/$sample.epub" EXPECT_IMPORT="$count" CHECK=1 ./probe
 done
+mkdir "$work/anchor"
+CACHE="$work/anchor" BOOK=books/anchor-500.epub CHECK=1 CHECK_ANCHOR=1 ./probe
 echo "OK lazy import, fallback and worker cache"
