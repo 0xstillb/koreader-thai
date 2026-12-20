@@ -72,6 +72,20 @@ local turn_ms = (now()-turns)/5
 print(string.format("%s partial=%s load=%.1f render=%.1f first=%.1f cpu=%.1f peakKB=%d turn=%.1f pages=%d start=%d ink=%d",
     book,tostring(partial),loaded-before,rendered-loaded,first-started,first_cpu,first_peak,turn_ms,d:getPages(),startpage,dark))
 if finish then return finish() end
+if os.getenv("JUMP") then
+    local dest = os.getenv("JUMP")
+    local origin = d:getXPointer()
+    for _, target in ipairs({dest, origin}) do
+        d:gotoXPointer(target)
+        ffi.fill(pixels,w*h,255)
+        d:drawCurrentPage(bb,false,false,false,false)
+        assert(d:isXPointerInCurrentPage(target), "lost target: "..target)
+        local ink = 0
+        for i=0,w*h-1,31 do if pixels[i]<200 then ink=ink+1 end end
+        assert(ink > 100, "blank after jump")
+    end
+    print("round trip OK")
+end
 if os.getenv("CHECK") then
     local toc = d:getToc()
     assert(#toc > 0)

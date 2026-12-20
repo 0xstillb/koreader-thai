@@ -35,7 +35,8 @@ function New-SampleBook([int]$Count, [string]$Kind) {
             [void]$manifest.Append(('<item id="c{0}" href="{0}.xhtml" media-type="application/xhtml+xml"/>' -f $i))
             [void]$spine.Append(('<itemref idref="c{0}"/>' -f $i))
             [void]$nav.Append(('<li><a href="{0}.xhtml">{0}</a></li>' -f $i))
-            Add-BookText "$i.xhtml" ('<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="th"><head><title>{0}</title></head><body>{1}</body></html>' -f $i,$body)
+            $style = if ($Kind -eq 'styles') { '<style>p { margin-left: 2em; text-indent: 1em } h1 { text-align: right }</style>' } else { '' }
+            Add-BookText "$i.xhtml" ('<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="th"><head><title>{0}</title>{2}</head><body>{1}</body></html>' -f $i,$body,$style)
             [void]$body.Clear()
         }
         Add-BookText 'nav.xhtml' ('<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>{0}</ol></nav></body></html>' -f $nav)
@@ -44,5 +45,7 @@ function New-SampleBook([int]$Count, [string]$Kind) {
 }
 foreach ($n in $Chapters) { New-SampleBook $n 'thai' }
 New-SampleBook 300 'single'
+New-SampleBook 600 'single'
+New-SampleBook 100 'styles'
 New-SampleBook 50 'mixed'
 New-SampleBook 20 'images'
