@@ -101,6 +101,25 @@ return function(d,r,config,case)
                 end
             end
         end
+        if os.getenv("LAZY") then
+            local opened,pending=d:getEpubImportStats()
+            if partial then
+                print("after jumps",opened,pending)
+                assert(opened<32 and opened+pending==5000,"jump imported intervening chapters")
+                if case=="handoff" then
+                    local target=r.xpointer
+                    d:enablePartialRerendering(false)
+                    d:renderDocument()
+                    opened,pending=d:getEpubImportStats()
+                    assert(opened==5000 and pending==0 and d:getPages()==4091,"incomplete full layout")
+                    d:gotoXPointer(target)
+                    d:drawCurrentPage(bb,false,false,false,false)
+                    assert(d:isXPointerInCurrentPage(target),"lost target during full layout")
+                end
+            else
+                assert(opened==5000 and pending==0,"expected complete book")
+            end
+        end
         print("OK",case,r.view.view_mode,"partial",partial,"layouts",d:getPartialRerenderingsCount())
         d:close()
     end

@@ -43,7 +43,9 @@ if os.getenv("LIVE_CHECK") then
 end
 local before = now()
 if os.getenv("JUMP_SCROLL") then d:setViewMode(0) end
-assert(d:loadDocument(book,false))
+local case = os.getenv("JUMP_CASE")
+local lazy = os.getenv("LAZY") and case ~= "reference" and case ~= "tracked"
+assert(d:loadDocument(book,false,lazy and (xp or "") or nil))
 local loaded = now()
 local finish
 if os.getenv("JUMP_CASE") or os.getenv("WORKER") or os.getenv("GRIMMLINK") or live then
@@ -71,6 +73,12 @@ local dark = 0
 for i=0,w*h-1,31 do if pixels[i]<200 then dark=dark+1 end end
 assert(dark > 100 and dark < w*h/32, "blank page")
 if os.getenv("JUMP_CASE") then
+    if lazy then
+        assert(d.getEpubImportStats, "missing native EPUB import counters")
+        local opened,pending=d:getEpubImportStats()
+        print("first",case,opened,pending,math.floor(first-before),first_peak)
+        assert(opened<=8 and pending+opened==5000,"eager import on first draw")
+    end
     finish(bb)
     -- The FFI pointer in bb does not keep the backing allocation alive.
     assert(pixels[0] >= 0)
