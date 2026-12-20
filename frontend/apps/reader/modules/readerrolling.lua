@@ -23,9 +23,9 @@ local band = bit.band
 
 -- The worker reports progress without touching the UI. Each render gets its own
 -- mapping so a previous worker cannot update the status of a different book.
-local WORKER = { RENDER_PERCENT = 0, SAVE_REQUESTED = 1, SAVE_PERCENT = 2, CACHE_SAVED = 3 }
+local WORKER = { RENDER_PERCENT = 0, SAVE_REQUESTED = 1, SAVE_PERCENT = 2, CACHE_SAVED = 3, YIELD = 4 }
 local ffi = require("ffi")
-local worker_state_size = 4 * ffi.sizeof("uint32_t")
+local worker_state_size = 5 * ffi.sizeof("uint32_t")
 local koreader_pid = ffi.C.getpid()
 
 --[[
@@ -725,7 +725,20 @@ function ReaderRolling:onPageUpdate(new_page)
     self:updateBatteryState()
 end
 
+function ReaderRolling:onSuspend()
+    if Device:isAndroid() then
+        self._layout_suspended = true
+        if self._background_render_state then
+            self._background_render_state[WORKER.YIELD] = 2
+        end
+    end
+end
+
 function ReaderRolling:onResume()
+    self._layout_suspended = nil
+    if self._background_render_state then
+        self._background_render_state[WORKER.YIELD] = 0
+    end
     self:updateBatteryState()
 end
 
@@ -1770,6 +1783,9 @@ function ReaderRolling:setupRerenderingAutomation()
         -- :getTime(), although not accurate, should be good enough, see:
         -- https://github.com/koreader/koreader/issues/9087#issuecomment-1419852952
         last_input_event_time = UIManager:getTime()
+        if Device:isAndroid() and self._current_rerendering_pid and self._background_render_state then
+            self._background_render_state[WORKER.YIELD] = 1
+        end
     end
     UIManager.event_hook:register("InputEvent", self._watchInputEvent)
 
@@ -1836,11 +1852,12 @@ function ReaderRolling:setupRerenderingAutomation()
                 -- is triggered, we'll be go at step 1).
                 -- Let's go with a delay of 3s.
                 local top_widget = UIManager:getTopmostVisibleWidget() or {}
-                if top_widget.name == "ReaderUI" then
+                if top_widget.name == "ReaderUI" and not self._layout_suspended then
                     if not next_step_not_before then -- start counting from now
                         next_step_not_before = UIManager:getTime() + time.s(3)
                     else
-                        if UIManager:getTime() >= next_step_not_before then
+                        if UIManager:getTime() >= next_step_not_before
+                                and (not Device:isAndroid() or UIManager:getTime() >= last_input_event_time + time.ms(750)) then
                             self._stepRerenderingAutomation(self.RENDERING_STATE.FULL_RENDERING_IN_BACKGROUND)
                             return
                         end
@@ -1852,6 +1869,9 @@ function ReaderRolling:setupRerenderingAutomation()
                 if self:_waitOrKillCurrentRerenderingSubprocess(false) then
                     self._stepRerenderingAutomation(self.RENDERING_STATE.BACKGROUND_RENDER_FAILED)
                     return
+                end
+                if Device:isAndroid() and not self._layout_suspended and UIManager:getTime() >= last_input_event_time + time.ms(750) then
+                    self._background_render_state[WORKER.YIELD] = 0
                 end
                 local percent = tonumber(self._background_render_state[WORKER.RENDER_PERCENT])
                 if percent == 100 then
@@ -1870,7 +1890,7 @@ function ReaderRolling:setupRerenderingAutomation()
                 -- Let's go with 5s of idle time
                 local do_reload = false
                 local top_widget = UIManager:getTopmostVisibleWidget() or {}
-                if top_widget.name == "ReaderUI" then
+                if top_widget.name == "ReaderUI" and not self._layout_suspended then
                     do_reload = true
                     if self.ui.highlight.hold_pos or self.ui.highlight.select_mode then
                         -- Not if text selection in progress (to not reload while the user
@@ -2013,6 +2033,14 @@ function ReaderRolling:_rerenderInBackground()
     return ffiutil.runInSubProcess(function()
         local document = self.ui.document
         document:setCallback(function(event, percent)
+            -- Yield at progress checkpoints only. Never pause during cache save.
+            if event == "OnNodeStylesUpdateProgress" or event == "OnFormatProgress" then
+                while state[WORKER.YIELD] == 2 do
+                    if ffi.C.getppid() ~= koreader_pid then return end
+                    ffiutil.usleep(1000000)
+                end
+                if state[WORKER.YIELD] == 1 then ffiutil.usleep(20000) end
+            end
             if event == "OnNodeStylesUpdateProgress" then
                 state[WORKER.RENDER_PERCENT] = math.max(state[WORKER.RENDER_PERCENT], math.floor(percent * 0.2))
             elseif event == "OnFormatStart" then
@@ -2035,7 +2063,7 @@ function ReaderRolling:_rerenderInBackground()
             if ffi.C.getppid() ~= koreader_pid then
                 return
             end
-            ffiutil.usleep(250000)
+            ffiutil.usleep(state[WORKER.YIELD] == 2 and 1000000 or 250000)
         end
         document._document:close()
     end)

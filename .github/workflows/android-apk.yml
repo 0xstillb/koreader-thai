@@ -22,8 +22,8 @@ jobs:
             target: android-arm
             abi: armeabi-v7a
     env:
-      ANDROID_VERSION: 123603
-      ANDROID_NAME: v2026.12.06-thai.1
+      ANDROID_VERSION: 123604
+      ANDROID_NAME: v2026.12.20-thai.1
       APK_ARCH: ${{ matrix.arch }}
       ANDROID_TARGET: ${{ matrix.target }}
       APK_ABI: ${{ matrix.abi }}
@@ -63,12 +63,16 @@ jobs:
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
-      - name: Test Thai fiction word breaks
-        if: matrix.arch == 'arm64'
+      - name: Check Thai dictionary and layout policy
         working-directory: base/thirdparty/kpvcrlib/crengine
         run: |
+          node tests/thaiwordbreak/check_dict.js
+          g++ -std=c++17 -O2 -I crengine/src tests/thaiwordbreak/policy.cpp -o "${RUNNER_TEMP}/thai-policy"
+          "${RUNNER_TEMP}/thai-policy"
           tester="${RUNNER_TEMP}/thaiwordbreak-test"
           g++ -std=c++17 -O2 -I crengine/src tests/thaiwordbreak/test_thaiwordbreak.cpp -o "${tester}"
+          "${tester}" cr3gui/data/wordbreak/th_words.txt cr3gui/data/wordbreak/th_weak_words.txt tests/thaiwordbreak/sentences.txt cr3gui/data/wordbreak/th_fiction_words.txt | tee "${RUNNER_TEMP}/general.txt"
+          grep -Fxq 'breaks: good=215 BAD=0 not found=71' "${RUNNER_TEMP}/general.txt"
           results="$("${tester}" cr3gui/data/wordbreak/th_words.txt cr3gui/data/wordbreak/th_weak_words.txt \
             tests/thaiwordbreak/fiction_sentences.txt cr3gui/data/wordbreak/th_fiction_words.txt)"
           printf '%s\n' "${results}"

@@ -92,7 +92,20 @@ function CreDocument.cacheInit()
     -- People who would get out of memory crashes with big books on
     -- older devices can decrease that with setting:
     --   "cre_storage_size_factor"=1    (or 2, or 5)
-    local default_cre_storage_size_factor = 40
+    local factor = G_reader_settings:readSetting("cre_storage_size_factor")
+    if not factor and require("device"):isAndroid() then
+        -- calcFreeMem returns bytes with a safety margin. Limit only the default
+        -- on constrained devices, never override a user-selected cache budget.
+        local available, total = require("util").calcFreeMem()
+        if available and total then
+            local mib = 1024 * 1024
+            if available < 256*mib or total < 1024*mib then
+                factor = 10
+            elseif available < 512*mib or total < 2048*mib then
+                factor = 20
+            end
+        end
+    end
     local cache_dir = DataStorage:getCreCacheDir()
     if lfs.attributes(cache_dir, "mode") ~= "directory" and not lfs.mkdir(cache_dir) then
         cache_dir = DataStorage:getDataDir() .. "/cache/cr3cache"
@@ -100,7 +113,7 @@ function CreDocument.cacheInit()
     cre.initCache(cache_dir .. "/thai-wordbreak",
         (G_reader_settings:readSetting("cre_disk_cache_max_size") or default_cre_disk_cache_max_size)*1024*1024,
         G_reader_settings:nilOrTrue("cre_compress_cached_data"),
-        G_reader_settings:readSetting("cre_storage_size_factor") or default_cre_storage_size_factor)
+        factor or 40)
 end
 
 function CreDocument:engineInit()
@@ -312,9 +325,10 @@ function CreDocument:loadDocument(full_document)
     if not self._loaded then
         local only_metadata = full_document == false
         logger.dbg("CreDocument: loading document...")
+        local started = time.now()
         if self._document:loadDocument(self.file, only_metadata) then
             self._loaded = true
-            logger.dbg("CreDocument: loading done.")
+            logger.dbg("ThaiPerf load_ms", time.to_ms(time.since(started)), "metadata", only_metadata)
         else
             logger.dbg("CreDocument: loading failed.")
         end
@@ -332,10 +346,11 @@ function CreDocument:render()
     --     self:setVisiblePageCount(1)
     -- end
     logger.dbg("CreDocument: rendering document...")
+    local started = time.now()
     self._document:renderDocument()
     self.info.doc_height = self._document:getFullHeight()
     self.been_rendered = true
-    logger.dbg("CreDocument: rendering done.")
+    logger.dbg("ThaiPerf render_ms", time.to_ms(time.since(started)))
 end
 
 function CreDocument:getDocumentRenderingHash(extended)
