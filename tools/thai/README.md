@@ -88,8 +88,20 @@ The absent, disabled and untracked cases have no plugin dependency. The handoff 
 
 ## Experimental deferred EPUB import
 
-Copy `lazy.sh` alongside the navigation scripts above. Use the generated `thai-5000.epub`, `thai-50.epub` and `single-300.epub` under `books/`. Run `sh lazy.sh fresh-name` in the isolated directory. The final line must say `OK lazy import, fallback and worker cache`.
+Copy `lazy.sh` alongside the navigation scripts above. Use the generated `thai-5000.epub`, `thai-50.epub`, `anchor-500.epub` and `single-300.epub` under `books/`. Run `sh lazy.sh fresh-name` in the isolated directory. The final line must say `OK lazy import, fallback and worker cache`.
 
 The probe passes an optional boolean to the native document loader. Ordinary opens keep their existing behavior. The native counters report spine items opened by the chapter importer and placeholders still pending. They exclude archive metadata, navigation and other resource reads. A full reference supplies destinations and page count for the specific font and viewport. The test does not pre-resolve a remote destination before calling the plugin.
 
-The experiment requires a modern DOM and at least 500 unique linear XHTML entries, each at most 1 MiB. Size estimates are only for initial layout. The worker must import all remaining items before saving. Check both a cold reopen after an early close and an exact warm reopen from the worker cache. Keep this opt-in confined to the probe while whole-book search, navigation to internal anchors, malformed chapters and concurrent foreground reads during worker import remain unqualified.
+The experiment requires a modern DOM, a stream supporting independent reads and at least 500 unique linear XHTML entries, each at most 1 MiB. Size estimates are only for initial layout. A ToC entry targeting an internal id can cause an early import of its chapter. Books with such anchors in every chapter may see little benefit. The worker must import all remaining items before saving. Check both a cold reopen after an early close and an exact warm reopen from the worker cache. Keep this opt-in confined to the probe pending whole-book search, malformed chapter recovery, complex books and application-level sync testing.
+
+### Android build 7 device results
+
+Tested the ARM64 libraries from [run 50638662941](https://github.com/0xstillb/koreader-thai/actions/runs/50638662941) in the isolated runner on an iReader. The table gives medians of three alternating pairs on the 5,000-file fixture with fresh document caches and identical layout settings.
+
+| Initial page | Normal import | Deferred import |
+| --- | ---: | ---: |
+| Spine items opened | 5,000 | 2 |
+| First draw from probe start, ms | 1,069.5 | 362.3 |
+| Peak RSS through first draw, KiB | 99,880 | 64,512 |
+
+The first page pixel buffer matched the build 4 control. In the offline handoff test, jumps to reference pages 50, 300, 4090 and 10 opened one additional item each in page mode and 3, 2, 2 and 2 in scroll mode. The worker test checked 100 foreground text ranges while a fork completed pagination. A warm reopen used zero spine imports and restored page 300 of 4091. Initial page counts are approximate. First-draw memory excludes the subsequent full render and worker. These results do not measure APK startup, display refresh or server latency.
