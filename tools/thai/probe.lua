@@ -1,14 +1,20 @@
 -- Run in a private scratch directory, never in the reader's real cache.
 local ffi = require("ffi")
-ffi.cdef[[
-struct timespec { long sec; long nsec; };
+if os.getenv("LIVE_CHECK") then
+    require("ffi/posix_h")
+else
+    ffi.cdef[[
+struct timespec { long tv_sec; long tv_nsec; };
 int clock_gettime(int, struct timespec *);
+]]
+end
+ffi.cdef[[
 typedef struct { unsigned w, pixel_stride, h; size_t stride; uint8_t *data; uint8_t config; } GrayBuffer;
 ]]
 local t = ffi.new("struct timespec[1]")
 local function now()
     assert(ffi.C.clock_gettime(1, t) == 0)
-    return tonumber(t[0].sec)*1000 + tonumber(t[0].nsec)/1000000
+    return tonumber(t[0].tv_sec)*1000 + tonumber(t[0].tv_nsec)/1000000
 end
 local cre = assert(package.loadlib("./libkoreader-monolibtic.so", "luaopen_cre"))()
 local started = now()
@@ -29,12 +35,18 @@ d:setFontFace("Sarabun")
 d:setFontSize(38)
 local book = assert(os.getenv("BOOK"))
 local xp = os.getenv("XP")
+local live
+if os.getenv("LIVE_CHECK") then
+    -- External device-local harness only. No server settings in the fixture.
+    live = assert(dofile("live-check.lua"))
+    xp = assert(live.location)
+end
 local before = now()
 assert(d:loadDocument(book,false))
 local loaded = now()
 local finish
-if os.getenv("WORKER") or os.getenv("GRIMMLINK") then
-    finish = dofile("compat.lua")(d,book,xp)
+if os.getenv("WORKER") or os.getenv("GRIMMLINK") or live then
+    finish = dofile("compat.lua")(d,book,xp,live)
 else
     d:setInitialPartialRendering(not os.getenv("FULL"),500000,xp)
 end
@@ -72,6 +84,22 @@ local turn_ms = (now()-turns)/5
 print(string.format("%s partial=%s load=%.1f render=%.1f first=%.1f cpu=%.1f peakKB=%d turn=%.1f pages=%d start=%d ink=%d",
     book,tostring(partial),loaded-before,rendered-loaded,first-started,first_cpu,first_peak,turn_ms,d:getPages(),startpage,dark))
 if finish then return finish() end
+if os.getenv("RESIZE") then
+    local anchor = d:getXPointer()
+    if partial then d:enablePartialRerendering(false) end
+    for _,size in ipairs({46, 38}) do
+        d:setFontSize(size)
+        d:renderDocument()
+        d:gotoXPointer(anchor)
+        ffi.fill(pixels,w*h,255)
+        d:drawCurrentPage(bb,false,false,false,false)
+        assert(d:isXPointerInCurrentPage(anchor), "lost anchor after resize")
+        local ink = 0
+        for i=0,w*h-1,31 do if pixels[i]<200 then ink=ink+1 end end
+        assert(ink > 100, "blank after resize")
+        print("resize OK", size, d:getPages(), d:getCurrentPage())
+    end
+end
 if os.getenv("JUMP") then
     local dest = os.getenv("JUMP")
     local origin = d:getXPointer()

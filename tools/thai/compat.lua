@@ -1,5 +1,6 @@
--- Offline integration fixture. Never load main.lua, user configuration or databases.
+-- Offline by default. The optional live callback is supplied by the device lab.
 local ffi = require("ffi")
+if not os.getenv("LIVE_CHECK") then
 ffi.cdef[[
 int getpid(void); int getppid(void); int usleep(unsigned);
 enum { PROT_READ=1, PROT_WRITE=2, MAP_SHARED=1, MAP_ANONYMOUS=32 };
@@ -7,6 +8,7 @@ void *mmap(void *, size_t, int, int, int, long);
 int munmap(void *,size_t);
 int fork(void); void _exit(int); int waitpid(int,int*,int);
 ]]
+end
 local function nothing() end
 local function identity(v) return v end
 local modules = {
@@ -15,7 +17,7 @@ local modules = {
     device = {isAndroid=function() return true end,enableCPUCores=nothing},
     logger = {dbg=nothing, warn=print},
     ["ffi/util"] = {
-        usleep=ffi.C.usleep,
+        usleep=function(delay) return ffi.C.usleep(delay) end,
         runInSubProcess=function(fn)
             local pid = ffi.C.fork()
             assert(pid >= 0)
@@ -32,7 +34,7 @@ local env=setmetatable({require=function(name)
     return modules[name] or package.loaded[name] or {}
 end},{__index=_G})
 local Rolling=setfenv(assert(loadfile("readerrolling.lua")),env)()
-return function(d, book, xp)
+return function(d, book, xp, live)
     local doc = {file=book, _document=d}
     for _,method in ipairs({"getXPointer","getCurrentPage","getCurrentPos","enablePartialRerendering",
             "setInitialPartialRendering","setCallback","gotoXPointer"}) do
@@ -116,6 +118,7 @@ return function(d, book, xp)
     assert(rolling._exact_progress and rolling.partial_rerendering)
     return function()
         assert(not d:isRerenderingDelayed())
+        if live then return live.check(d, plugin) end
         local snapshot=plugin:getCurrentProgressSnapshot("test-hash",book,11,12)
         local payload=plugin:prepareNativeProgressPayload(snapshot)
         assert(payload.currentPage>1 and payload.totalPages==d:getPages())

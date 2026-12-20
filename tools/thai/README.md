@@ -53,3 +53,20 @@ GrimmLink v4.1.1 tracked EPUBs use full pagination before ReaderReady. Opening a
 The old 1000-chapter layout cache was rejected on style mismatch. Rebuilding it preserved the fragment 499 test location, then page 414/819 after five turns. A 3000-chapter background job saved its layout after simulated suspend/resume. Combined sampled PSS reached 75005 KiB. Cache factor 5 triggered a storage warning on the same full book. Factors 10, 15, 20, 30 and 40 completed without that warning. The normal default remains 40 on this device.
 
 Before a stable rollout, check real library sessions with the adapter, highlights, links/footnotes, actual suspend and wake, battery discharge, and a large non-synthetic novel. The APK tests do not cover these end-to-end.
+
+## Build 4 EPUB qualification
+
+Compared ARM64 builds 2 and 4 on the same reader with fresh CRE cache directories, alternating run order over three rounds. Times are medians to the first drawn page, with partial pagination enabled and the normal storage factor of 40. These are library-level measurements, excluding app startup and network calls.
+
+| Input | Build 2 ms | Build 4 ms |
+|---|---:|---:|
+| 5000 synthetic spine items | 1167.9 | 1078.4 |
+| 100 real chapters repackaged locally as one flat XHTML | 738.5 | 142.8 |
+| 11 MiB original EPUB | 1746.6 | 1710.0 |
+| 7.4 MiB original EPUB | 1038.8 | 998.6 |
+
+The parser still imports all spine documents. Only layout of eligible flat prose is windowed. The short-chapter buffer is limited to entries above the ZIP stream's 16 KiB output block and at most 64 KiB. Repeated inline CSS caching was dropped after measuring no material benefit. Full-layout first-page buffers matched build 2 on the image, CSS, single-600 and repackaged fixtures. Initial estimated page counters differ until full pagination.
+
+Run `sh window.sh unique-name` with the probe and assets in the working directory and the generated samples in `books/`. For private books use `RESIZE=1` instead of the synthetic selection assertions. Both originals and the local one-file variant retained their text anchors through 38, 46 and 38 px. The worker fixture simulates suspend/resume and verifies a warm cache. A separate opt-in lab run with the installed plugin client and a paired Adapter checked retrieval, same-position upload, receipt completion and read-back. No account data, server addresses or private books are included here.
+
+Low-memory trials on the 11 MiB EPUB with factors 6 and 12 used 123024 and 140120 KiB peak RSS respectively, versus a median of 153432 KiB at 40. Cache pressure warnings were expected. Time to first page increased to 2172 and 1890 ms. Explicit user overrides take precedence. Run `lua tools/thai/cache-test.lua` to verify the thresholds.
