@@ -45,7 +45,7 @@ local before = now()
 if os.getenv("JUMP_SCROLL") then d:setViewMode(0) end
 local case = os.getenv("JUMP_CASE")
 local lazy = os.getenv("LAZY") and case ~= "reference" and case ~= "tracked"
-assert(d:loadDocument(book,false,lazy and (xp or "") or nil))
+assert(d:loadDocument(book,false,lazy and true or false))
 local loaded = now()
 local finish
 if os.getenv("JUMP_CASE") or os.getenv("WORKER") or os.getenv("GRIMMLINK") or live then

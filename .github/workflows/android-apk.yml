@@ -22,8 +22,8 @@ jobs:
             target: android-arm
             abi: armeabi-v7a
     env:
-      ANDROID_VERSION: 123607
-      ANDROID_NAME: v2026.12.20-thai.4
+      ANDROID_VERSION: 123608
+      ANDROID_NAME: v2026.12.20-thai.5
       APK_ARCH: ${{ matrix.arch }}
       ANDROID_TARGET: ${{ matrix.target }}
       APK_ABI: ${{ matrix.abi }}
