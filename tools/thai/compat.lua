@@ -12,6 +12,7 @@ end
 local function nothing() end
 local function identity(v) return v end
 local modules = {
+    ["ui/event"] = {new=function(_, name, value) return {name, value} end},
     ["ui/widget/container/inputcontainer"] = {extend=function(_,v) return v end},
     ["ui/time"] = {s=identity, ms=function(n) return n/1000 end},
     device = {isAndroid=function() return true end,enableCPUCores=nothing},
@@ -32,7 +33,7 @@ local modules = {
 }
 local env=setmetatable({require=function(name)
     return modules[name] or package.loaded[name] or {}
-end},{__index=_G})
+end,G_reader_settings={has=function() return false end}},{__index=_G})
 local Rolling=setfenv(assert(loadfile("readerrolling.lua")),env)()
 return function(d, book, xp, live)
     local doc = {file=book, _document=d}
@@ -44,6 +45,10 @@ return function(d, book, xp, live)
     local ui = {document=doc}
     local rolling=setmetatable({ui=ui,partial_rerendering=true,xpointer=xp,updateBatteryState=nothing},{__index=Rolling})
     local config = {has=function() return false end,readSetting=function() return "test-hash" end}
+    local case=os.getenv("JUMP_CASE")
+    if case and case~="tracked" then
+        return dofile("jump.lua")(d, rolling, config, case)
+    end
     if os.getenv("WORKER") then
         rolling:onPreRenderDocument(config)
         return function()
@@ -90,8 +95,7 @@ return function(d, book, xp, live)
         end,
         safeDispatchEvent=function(_,ev,location)
             assert(ev=="GotoXPointer")
-            doc:gotoXPointer(location)
-            return true,true
+            return rolling:onGotoXPointer(location),true
         end,
     }
     dofile("grimmlink_progress_controller.lua").install(plugin,deps)
@@ -101,6 +105,15 @@ return function(d, book, xp, live)
         assert(hash=="test-hash" and path==book)
         return true
     end}
+    if case then
+        return dofile("jump.lua")(d, rolling, config, case)
+    end
+    -- Use the reader event path for standalone plugin checks too.
+    rolling.view={view_mode="page"}
+    ui.handleEvent=nothing
+    for _,name in ipairs({"isXPointerInDocument","getPageFromXPointer","getVisiblePageCount","gotoPage"}) do
+        doc[name]=function(_,...) return d[name](d,...) end
+    end
     local calls=0
     local set_initial = doc.setInitialPartialRendering
     doc.setInitialPartialRendering=function() calls=calls+1 end

@@ -42,10 +42,11 @@ if os.getenv("LIVE_CHECK") then
     xp = assert(live.location)
 end
 local before = now()
+if os.getenv("JUMP_SCROLL") then d:setViewMode(0) end
 assert(d:loadDocument(book,false))
 local loaded = now()
 local finish
-if os.getenv("WORKER") or os.getenv("GRIMMLINK") or live then
+if os.getenv("JUMP_CASE") or os.getenv("WORKER") or os.getenv("GRIMMLINK") or live then
     finish = dofile("compat.lua")(d,book,xp,live)
 else
     d:setInitialPartialRendering(not os.getenv("FULL"),500000,xp)
@@ -69,6 +70,12 @@ local first_cpu = (os.clock()-cpu)*1000
 local dark = 0
 for i=0,w*h-1,31 do if pixels[i]<200 then dark=dark+1 end end
 assert(dark > 100 and dark < w*h/32, "blank page")
+if os.getenv("JUMP_CASE") then
+    finish(bb)
+    -- The FFI pointer in bb does not keep the backing allocation alive.
+    assert(pixels[0] >= 0)
+    return
+end
 if os.getenv("DUMP") then
     local out = assert(io.open("screen.gray","wb"))
     out:write(ffi.string(pixels,w*h))
