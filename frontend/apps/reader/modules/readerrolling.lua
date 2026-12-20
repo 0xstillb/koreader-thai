@@ -354,7 +354,29 @@ end
 -- Only for books with that many chars of text (smaller ones are quick enough to render fully).
 local INITIAL_PARTIAL_RENDERING_MIN_TEXT = 500000
 
+-- GrimmLink v4 reads page/total on ReaderReady and pushes on CloseDocument.
+-- A background layout reload would be a second session with different totals.
+-- Decide before rendering, without modifying the saved per-book preference.
+local function needsExactProgress(ui, config)
+    local plugin = ui.grimmlink
+    local file = ui.document and ui.document.file
+    if not plugin or not plugin.enabled or not file or not file:lower():match("%.epub$") then
+        return false
+    end
+    if type(plugin.isTrackingEnabled) == "function" then
+        local hash = config:readSetting("partial_md5_checksum")
+        local ok, tracked = pcall(plugin.isTrackingEnabled, plugin, hash, file)
+        if ok and tracked == false then return false end
+    end
+    return true
+end
+
 function ReaderRolling:onPreRenderDocument(config)
+    self._exact_progress = needsExactProgress(self.ui, config)
+    if self._exact_progress then
+        logger.dbg("GrimmLink: use complete EPUB pagination before starting the reading session")
+        return
+    end
     -- A reload must finish the layout even if the background cache cannot be used.
     -- A legacy percentage also needs the complete layout to restore the reading position.
     if not self.partial_rerendering or self.ui.reloading or (not self.xpointer and config:has("last_percent")) then
@@ -376,7 +398,7 @@ function ReaderRolling:onReaderReady()
         self.ui.doc_settings:makeTrue("annotations_externally_modified")
         self:handleRenderingDelayed()
     end
-    if self.partial_rerendering then
+    if self.partial_rerendering and not self._exact_progress then
         UIManager:nextTick(function()
             if self.ui.document then -- (could have disappeared with unit tests)
                 self.ui.document:enablePartialRerendering(true)
@@ -473,7 +495,7 @@ function ReaderRolling:addToMainMenu(menu_items)
     menu_items.partial_rerendering = {
         text = _("Enable partial renderings"),
         enabled_func = function()
-            return self.ui.document:canBePartiallyRerendered() == true
+            return not self._exact_progress and self.ui.document:canBePartiallyRerendered() == true
         end,
         checked_func = function()
             return self.ui.document:isPartialRerenderingEnabled() == true

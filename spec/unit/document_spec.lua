@@ -249,6 +249,32 @@ describe("EPUB initial partial rendering", function()
         assert.is_true(doc:isCacheFileStale())
     end)
 
+    it("keeps GrimmLink sessions on exact EPUB pages without changing preferences", function()
+        local config = LuaSettings:wrap({ partial_md5_checksum = "abc" })
+        local doc = { file = "Novel.EPUB", setInitialPartialRendering = spy.new(function() end) }
+        local plugin = { enabled = true }
+        local rolling = { partial_rerendering = true, ui = { document = doc, grimmlink = plugin } }
+        for _, check in ipairs({
+            function() return true end,
+            function() error("tracking database unavailable") end,
+        }) do
+            plugin.isTrackingEnabled = check
+            ReaderRolling.onPreRenderDocument(rolling, config)
+            assert.is_true(rolling._exact_progress)
+            assert.is_true(rolling.partial_rerendering)
+            assert.spy(doc.setInitialPartialRendering).was_not_called()
+        end
+        plugin.isTrackingEnabled = function(_, hash, path)
+            return hash ~= "abc" or path ~= doc.file
+        end
+        ReaderRolling.onPreRenderDocument(rolling, config)
+        assert.is_false(rolling._exact_progress)
+        assert.spy(doc.setInitialPartialRendering).was_called(1)
+        plugin.enabled = false
+        ReaderRolling.onPreRenderDocument(rolling, config)
+        assert.spy(doc.setInitialPartialRendering).was_called(2)
+    end)
+
     it("should use full layout for a saved percentage without an XPointer", function()
         local config = LuaSettings:wrap({ last_percent = 0.50 })
         local document = { setInitialPartialRendering = spy.new(function() end) }

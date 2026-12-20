@@ -326,6 +326,7 @@ function CreDocument:loadDocument(full_document)
         local only_metadata = full_document == false
         logger.dbg("CreDocument: loading document...")
         local started = time.now()
+        if not only_metadata then self._opening_started = started end
         if self._document:loadDocument(self.file, only_metadata) then
             self._loaded = true
             logger.dbg("ThaiPerf load_ms", time.to_ms(time.since(started)), "metadata", only_metadata)
@@ -866,6 +867,10 @@ function CreDocument:drawCurrentView(target, x, y, rect, pos)
 
     --start = time.now()
     target:blitFrom(self.buffer, x, y, 0, 0, rect.w, rect.h)
+    if self._opening_started then
+        logger.dbg("ThaiPerf first_blit_ms", time.to_ms(time.since(self._opening_started)))
+        self._opening_started = nil
+    end
     --end_time = time.now()
     --print(string.format("CreDocument:drawCurrentView: Blitting took  %9.3f ms", time.to_ms(end_time - start_time))
 end
