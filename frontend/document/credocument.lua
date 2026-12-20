@@ -910,6 +910,11 @@ function CreDocument:getHeaderHeight()
 end
 
 function CreDocument:gotoXPointer(xpointer)
+    -- Direct callers can retry here after a rejected GotoXPointer event.
+    if self.file and self.file:lower():match("%.epub$")
+            and (type(xpointer) ~= "string" or xpointer == "" or not self:isXPointerInDocument(xpointer)) then
+        return false
+    end
     logger.dbg("CreDocument: goto xpointer", xpointer)
     self._document:gotoXPointer(xpointer)
 end

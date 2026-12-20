@@ -70,3 +70,18 @@ The parser still imports all spine documents. Only layout of eligible flat prose
 Run `sh window.sh unique-name` with the probe and assets in the working directory and the generated samples in `books/`. For private books use `RESIZE=1` instead of the synthetic selection assertions. Both originals and the local one-file variant retained their text anchors through 38, 46 and 38 px. The worker fixture simulates suspend/resume and verifies a warm cache. A separate opt-in lab run with the installed plugin client and a paired Adapter checked retrieval, same-position upload, receipt completion and read-back. No account data, server addresses or private books are included here.
 
 Low-memory trials on the 11 MiB EPUB with factors 6 and 12 used 123024 and 140120 KiB peak RSS respectively, versus a median of 153432 KiB at 40. Cache pressure warnings were expected. Time to first page increased to 2172 and 1890 ms. Explicit user overrides take precedence. Run `lua tools/thai/cache-test.lua` to verify the thresholds.
+
+## EPUB navigation regression tests
+
+Run `lua tools/thai/epub-jump-test.lua` from the repository root. It runs the reader controller without loading any plugin. The Android build runs this suite and the cache policy test before fetching dependencies.
+
+For ARM64 tests copy `jump.sh` (LF), `jump.lua`, `probe.lua`, `compat.lua`, and the current `readerrolling.lua` to the scratch directory described above. Use the generated books and the three plugin source files specified in step 4. Keep account settings and databases out of the directory. Run each command once per fresh run name.
+
+```sh
+sh jump.sh many
+BOOK=books/single-600.epub sh jump.sh flat
+```
+
+The reference run obtains real XPointers at pages 50, 300, the penultimate page and page 10. Tests open with separate cache directories in both page and scroll modes. Check the target rectangle after drawing, since page numbers are provisional under partial rendering. Ordinary sessions also exercise ToC navigation, Thai text selection, restoration of a saved location, and page turns in page mode.
+
+The absent, disabled and untracked cases have no plugin dependency. The handoff case invokes the plugin's apply function offline against an already partial layout. It is a test of the jump event only. A tracked session still uses exact pagination before the plugin starts. The upper bound on partial layouts detects accidental sequential layout, but does not measure ZIP reads or DOM imports.

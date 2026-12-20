@@ -113,9 +113,33 @@ test("scroll uses updated bounds after target is laid out",function()
     assert(r:onGotoXPointer(xp(300)))
     assert(d.pos==30000,"unexpected y "..d.pos)
 end)
+test("restore scroll bookmark before the background worker starts",function()
+    local r,d=reader("scroll")
+    r.rendering_state=nil
+    function d:isRerenderingDelayed() return true end
+    r:_gotoXPointer(xp(300))
+    assert(d.pos==30000)
+end)
+test("changing from tracked to ordinary books never inherits the exact-layout guard",function()
+    local r,d=reader()
+    r.ui.grimmlink=tracking(true)
+    r:onPreRenderDocument(config)
+    r.ui.grimmlink=nil
+    r:onPreRenderDocument(config)
+    assert(not r._exact_progress and d.calls==1)
+end)
+test("non-EPUB jumps leave legacy providers alone",function()
+    local r,d=reader()
+    d.file="book.fb2"
+    d.isXPointerInDocument=error
+    d.resetCallCache=error
+    function d:getPageFromXPointer() return 9 end
+    assert(r:onGotoXPointer("/body/section/p") and d.page==9)
+end)
 test("complete layout does not reset caches for valid jumps",function()
     local r,d=reader()
     r.rendering_state=nil
+    function d:isRerenderingDelayed() return false end
     d.resetCallCache=error
     r.ui.grimmlink=tracking(true)
     r:onPreRenderDocument(config)

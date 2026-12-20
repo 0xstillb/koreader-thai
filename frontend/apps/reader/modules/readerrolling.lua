@@ -833,6 +833,13 @@ function ReaderRolling:onGotoRelativePage(number)
 end
 
 function ReaderRolling:onGotoXPointer(xp, marker_xp)
+    -- Native page/position lookup falls back to page 1 / y=0 for a missing
+    -- node. Keep the existing bookmark and marker in that case.
+    local doc = self.ui.document
+    if doc.file and doc.file:lower():match("%.epub$")
+            and (type(xp) ~= "string" or xp == "" or not doc:isXPointerInDocument(xp)) then
+        return false
+    end
     if self.mark_func then
         -- Unschedule previous marker as it's no longer accurate.
         UIManager:unschedule(self.mark_func)
@@ -1265,11 +1272,31 @@ function ReaderRolling:_gotoPage(new_page, free_first_page, internal)
 end
 
 function ReaderRolling:_gotoXPointer(xpointer)
-    if self.view.view_mode == "page" then
-        self:_gotoPage(self.ui.document:getPageFromXPointer(xpointer))
+    local doc = self.ui.document
+    local paged = self.view.view_mode == "page"
+    -- setupXpointer() also runs before handleRenderingDelayed starts the worker.
+    local partial = doc.file and doc.file:lower():match("%.epub$")
+        and (self.rendering_state or doc:isRerenderingDelayed())
+    if partial then
+        -- A jump can arrive before ReaderView has noticed the previous reflow.
+        doc:resetCallCache()
+    end
+    local destination
+    if paged then
+        destination = doc:getPageFromXPointer(xpointer)
     else
-        local y = self.ui.document:getPosFromXPointer(xpointer) -- (returns 3 values, only pass the first to _gotoPos())
-        self:_gotoPos(y)
+        destination = doc:getPosFromXPointer(xpointer)
+    end
+    if partial and doc:getPartialRerenderingsCount() ~= self.nb_partial_rerenderings then
+        -- Resolving the target can itself lay out a chapter. Refresh bounds
+        -- before _gotoPos clamps the destination to the old document height.
+        doc:resetCallCache()
+        doc:_readMetadata()
+    end
+    if paged then
+        self:_gotoPage(destination)
+    else
+        self:_gotoPos(destination)
     end
 end
 

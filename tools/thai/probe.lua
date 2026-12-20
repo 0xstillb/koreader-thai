@@ -54,7 +54,7 @@ end
 d:renderDocument()
 local rendered = now()
 local partial = d:isRerenderingDelayed()
-if xp then d:gotoXPointer(xp) end
+if xp and os.getenv("JUMP_CASE") ~= "resume" then d:gotoXPointer(xp) end
 local pixels = ffi.new("uint8_t[?]",w*h)
 local bb = ffi.new("GrayBuffer",w,w,h,w,pixels,0)
 d:drawCurrentPage(bb,false,false,false,false)

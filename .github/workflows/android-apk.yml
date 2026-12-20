@@ -50,6 +50,7 @@ jobs:
             git \
             libtool \
             libtool-bin \
+            lua5.4 \
             meson \
             nasm \
             ninja-build \
@@ -59,6 +60,11 @@ jobs:
             pkg-config \
             unzip \
             wget
+
+      - name: Test EPUB jumps and cache policy without plugins
+        run: |
+          lua5.4 tools/thai/epub-jump-test.lua
+          lua5.4 tools/thai/cache-test.lua
 
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty

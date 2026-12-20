@@ -25,14 +25,25 @@ return function(d,r,config,case)
         ui.grimmlink={enabled=false}
     elseif case=="untracked" then
         ui.grimmlink={enabled=true,isTrackingEnabled=function() return false end}
+    elseif case=="handoff" then
+        -- Offline only. Apply a remote locator to an already partially laid
+        -- out book. No session, network, or upload is enabled in this harness.
+        ui.grimmlink.enabled=false
     else
-        assert(case=="absent" or case=="tracked")
+        assert(case=="absent" or case=="tracked" or case=="resume")
     end
     r:onPreRenderDocument(config)
     return function(bb)
         local partial=d:isRerenderingDelayed()
         assert(partial==(case~="tracked" and case~="reference"),"unexpected pagination policy")
         doc:_readMetadata()
+        if case=="handoff" then ui.grimmlink.enabled=true end
+        if case=="resume" then
+            assert(r.xpointer)
+            r:_gotoXPointer(r.xpointer)
+            d:drawCurrentPage(bb,false,false,false,false)
+            assert(d:isXPointerInCurrentPage(r.xpointer),"lost resume target")
+        end
         if partial then r.rendering_state=1 end
         if case=="reference" then
             local f=assert(io.open(fixture,"w"))
@@ -43,12 +54,12 @@ return function(d,r,config,case)
             end
             f:close()
         else
-            assert(d:getCurrentPage()==1)
+            if case~="resume" then assert(d:getCurrentPage()==1) end
             local count=0
             for line in io.lines(fixture) do
                 local n,target=line:match("^(%d+) (.+)$")
                 assert(target and d:isXPointerInDocument(target))
-                if case=="tracked" then
+                if case=="tracked" or case=="handoff" then
                     assert(ui.grimmlink:applyRemoteProgress({fileFormat="EPUB",location=target,progress=target}))
                 else
                     assert(r:onGotoXPointer(target))
@@ -60,9 +71,35 @@ return function(d,r,config,case)
                 count=count+1
             end
             assert(count==4)
+            if partial then
+                -- A jump to the final chapter should not pay for intervening
+                -- layouts. Adjacent short fragments can share the viewport.
+                assert(d:getPartialRerenderingsCount()<32,"unbounded chapter layout")
+            end
             local old,old_page=r.xpointer,d:getCurrentPage()
             assert(not r:onGotoXPointer("/body[1]/DocFragment[999999]/body[1]/p[1]/text()[1].0"))
             assert(old==r.xpointer and old_page==d:getCurrentPage())
+            if case~="tracked" and case~="handoff" then
+                local saved=r:getBookLocation()
+                local toc=d:getToc()
+                local chapter=math.max(1,math.floor(#toc/2))
+                local target=assert(toc[chapter].xpointer)
+                assert(r:onGotoXPointer(target))
+                d:drawCurrentPage(bb,false,false,false,false)
+                local start="/body[1]/DocFragment["..chapter.."]/body[1]/p[1]/text()[1].0"
+                local stop=start:gsub("%.0$", ".35")
+                assert(d:getTextFromXPointers(start,stop,false):find("สวีหว่าน",1,true))
+                if #toc>1 then assert(d:isXPointerInCurrentPage(start),"missed ToC entry") end
+                assert(r:onRestoreBookLocation({xpointer=saved}))
+                d:drawCurrentPage(bb,false,false,false,false)
+                assert(d:isXPointerInCurrentPage(saved),"back navigation missed saved position")
+                if not scroll then
+                    local previous=d:getCurrentPage()
+                    assert(r:onGotoRelativePage(1))
+                    d:drawCurrentPage(bb,false,false,false,false)
+                    assert(d:getCurrentPage()==previous+1,"page turn failed")
+                end
+            end
         end
         print("OK",case,r.view.view_mode,"partial",partial,"layouts",d:getPartialRerenderingsCount())
         d:close()

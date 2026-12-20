@@ -38,7 +38,7 @@ local Rolling=setfenv(assert(loadfile("readerrolling.lua")),env)()
 return function(d, book, xp, live)
     local doc = {file=book, _document=d}
     for _,method in ipairs({"getXPointer","getCurrentPage","getCurrentPos","enablePartialRerendering",
-            "setInitialPartialRendering","setCallback","gotoXPointer"}) do
+            "setInitialPartialRendering","setCallback","gotoXPointer","isRerenderingDelayed"}) do
         doc[method]=function(_,...) return d[method](d,...) end
     end
     function doc:getPageCount() return d:getPages() end
@@ -46,7 +46,7 @@ return function(d, book, xp, live)
     local rolling=setmetatable({ui=ui,partial_rerendering=true,xpointer=xp,updateBatteryState=nothing},{__index=Rolling})
     local config = {has=function() return false end,readSetting=function() return "test-hash" end}
     local case=os.getenv("JUMP_CASE")
-    if case and case~="tracked" then
+    if case and case~="tracked" and case~="handoff" then
         return dofile("jump.lua")(d, rolling, config, case)
     end
     if os.getenv("WORKER") then
