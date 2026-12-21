@@ -65,6 +65,7 @@ jobs:
         run: |
           lua5.4 tools/thai/epub-jump-test.lua
           lua5.4 tools/thai/cache-test.lua
+          lua5.4 tools/thai/ota-test.lua
 
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty

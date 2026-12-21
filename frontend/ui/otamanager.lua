@@ -53,6 +53,7 @@ function OTAManager:getOTAType()
 end
 
 function OTAManager:getOTAServer()
+    if Device:isAndroid() then return require("ui/thaiota").endpoint end
     return G_reader_settings:readSetting("ota_server") or self.ota_servers[1]
 end
 
@@ -62,6 +63,7 @@ function OTAManager:setOTAServer(server)
 end
 
 function OTAManager:getOTAChannel()
+    if Device:isAndroid() then return "stable" end
     return G_reader_settings:readSetting("ota_channel") or self.ota_channels[1]
 end
 
@@ -87,6 +89,7 @@ end
 
 function OTAManager:checkUpdate()
     if Device:isDeprecated() then return -1 end
+    if Device:isAndroid() then return require("ui/thaiota").check() end
 
     local update_kind = self:getOTAType()
     if not update_kind then return -1 end
@@ -228,7 +231,8 @@ function OTAManager:fetchAndProcessUpdate()
     elseif not ota_version then
         logger.warn("OTA check failed:", local_version)
         UIManager:show(InfoMessage:new{
-            text = _("Unable to contact OTA server. Try again later, or try another mirror."),
+            text = Device:isAndroid() and _("Unable to check KOReader Thai releases on GitHub. Try again later.")
+                or _("Unable to contact OTA server. Try again later, or try another mirror."),
         })
         return
     end
@@ -237,21 +241,7 @@ function OTAManager:fetchAndProcessUpdate()
                              BD.ltr(local_version),
                              BD.ltr(ota_version))
     local update_ok_text = C_("Application update | Button", "Update")
-    if ota_version < local_version then
-        -- Android cannot downgrade APKs. The user needs to uninstall current app first.
-        -- Instead of doing the auto-update when ready we just download the APK using the browser.
-        if Device:isAndroid() then
-            UIManager:show(ConfirmBox:new{
-                text = T(_("The currently installed version is newer than the available version.\nYou'll need to uninstall the app before installing a previous version.\nDownload anyway?\n\nInstalled version: %1\nAvailable version: %2"),
-                    BD.ltr(local_version),
-                    BD.ltr(ota_version)),
-                ok_text = _("Download"),
-                ok_callback = function()
-                    Device:openLink(link)
-                end,
-            })
-            return
-        end
+    if not Device:isAndroid() and ota_version < local_version then
         update_message =  T(_("The currently installed version is newer than the available version.\nWould you still like to continue and downgrade?\nInstalled version: %1\nAvailable version: %2"),
                             BD.ltr(local_version),
                             BD.ltr(ota_version))
@@ -434,7 +424,10 @@ function OTAManager:getOTAMenuTable()
                     OTAManager:fetchAndProcessUpdate()
                 end
             },
-            {
+            Device:isAndroid() and {
+                text = "0xstillb/koreader-thai · " .. ota_channels.stable,
+                callback = function() Device:openLink(require("ui/thaiota").releases .. "latest") end,
+            } or {
                 text = _("Settings"),
                 sub_item_table = {
                     {
