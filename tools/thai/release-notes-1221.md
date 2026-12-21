@@ -21,4 +21,4 @@ After installing this build, choose **Main menu → Update → Check for updates
 
 Back up reading data and install the matching architecture over an earlier version signed with the same key. See the attached SHA256SUMS.txt for file checksums.
 
-[Android build and tests](https://github.com/0xstillb/koreader-thai/actions/runs/50715991054) · [Source](https://github.com/0xstillb/koreader-thai/commit/undefined)
+[Android build and tests](https://github.com/0xstillb/koreader-thai/actions/runs/50715991054) · [Source](https://github.com/0xstillb/koreader-thai/commit/6ca381c5dd2a50e78ac2a23f1b45440ff1e9e680)
