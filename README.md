@@ -23,7 +23,7 @@ A KOReader build for Android e-readers, with Thai-aware typography and tools for
 
 ## Latest update
 
-The [December 6, 2026 release](https://github.com/0xstillb/koreader-thai/releases/tag/v2026.12.06-thai.1) includes upstream KOReader changes through commit [6974dcafc](https://github.com/koreader/koreader/commit/6974dcafc), while retaining the Thai reading features. The Android APKs use the previous release's signing certificate and have higher version codes. This release has not yet been tested on a physical device.
+The [December 21, 2026 release](https://github.com/0xstillb/koreader-thai/releases/tag/v2026.12.21-thai.1) includes KOReader through [6c1ca45f1](https://github.com/koreader/koreader/commit/6c1ca45f1), a lazy loading menu for EPUBs and a single whole-page default for PDF and CBZ. Saved book settings and your global preferences still take priority.
 
 ## A reader shaped around Thai books
 
@@ -58,7 +58,7 @@ Choose an EPUB or PDF, settle into your book, and let the reader keep working th
    | ARM64 (`arm64-v8a`) | `koreader-thai-android-arm64.apk` |
    | ARM32 (`armeabi-v7a`) | `koreader-thai-android-arm32.apk` |
 
-3. Install the APK on Android. If Android reports a signature conflict with an older build, back up your reading data and uninstall that build before installing this one.
+3. Back up your reading data and install the matching APK over an older build signed with the same certificate. If Android reports a signature conflict, stop and verify the APK source before uninstalling anything.
 
 The APK is intended for sideloading and is not a Play Store release.
 
@@ -81,6 +81,14 @@ The built-in Custom sleep-cover integration has been removed. To show the curren
 The same [iReader plugin collection](https://github.com/0xstillb/ireaderlight.koplugin) also includes frontlight brightness, warmth, and preset controls.
 
 ## About large EPUBs
+
+Open an EPUB and choose **Top menu → Settings → Document → EPUB lazy loading**. Enable partial renderings and reopen the book for changes to take effect.
+
+- **Automatic** is the default and applies to eligible books with at least 500 XHTML spine entries.
+- **On** lowers the threshold to two entries. Both modes require unique, linear XHTML entries of at most 1 MiB each. Ineligible books load normally.
+- **Off** uses the original loader.
+
+GrimmLink is optional. Books tracked by GrimmLink use exact pagination for synchronization. Full-book search completes the layout and may take time. A valid existing cache can make opening times similar across modes.
 
 For a large book without a usable layout cache, partial rendering may display the current reading position before the full book is laid out. This depends on the document and reader settings. While background layout runs, page counts can be estimates and the book may take time to finish processing on low-memory devices.
 
