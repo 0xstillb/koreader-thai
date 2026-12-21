@@ -60,6 +60,8 @@ Choose an EPUB or PDF, settle into your book, and let the reader keep working th
 
 3. Back up your reading data and install the matching APK over an older build signed with the same certificate. If Android reports a signature conflict, stop and verify the APK source before uninstalling anything.
 
+After installing this build, choose **Main menu → Update → Check for updates**. Android checks [0xstillb/koreader-thai stable releases](https://github.com/0xstillb/koreader-thai/releases/latest) and selects the APK matching your installed architecture. Tap **Update**, then **Install** and confirm in Android. Android may ask for permission to install from this source. Install this APK manually once if your current build still checks upstream.
+
 The APK is intended for sideloading and is not a Play Store release.
 
 ## Get the most from Thai typesetting
