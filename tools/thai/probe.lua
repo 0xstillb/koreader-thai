@@ -70,6 +70,7 @@ local function peak()
 end
 local first_peak = peak()
 local first_cpu = (os.clock()-cpu)*1000
+if os.getenv("REPORT_SPINE") then print("spine",d:getEpubImportStats()) end
 if os.getenv("AB_TEST") then
     dofile("ab.lua")(d,bb,book)
     assert(pixels[0]>=0)
@@ -82,7 +83,10 @@ if os.getenv("EXPECT_IMPORT") then
     if policy=="warm" then
         assert(not partial and opened==0 and pending==0, "expected complete cache hit")
     elseif policy=="deferred" then
-        assert(partial and opened>0 and opened<=8 and opened+pending==5000,"expected deferred import")
+        -- This fixture visits both the initial viewport and the resume target.
+        local ahead=tonumber(os.getenv("PREFETCH")) or 0
+        local budget=xp and (5+2*ahead) or (2+ahead)
+        assert(partial and opened>0 and opened<=budget and opened+pending==5000,"expected deferred import")
     else
         assert(opened==tonumber(policy) and pending==0,"expected full spine import")
     end
@@ -118,6 +122,9 @@ for page=startpage+1,startpage+5 do
     d:drawCurrentPage(bb,false,false,false,false)
 end
 local turn_ms = (now()-turns)/5
+if os.getenv("FLAT_CHECK") then
+    assert(partial and d:getPartialRerenderingsCount()==1,"first five turns expanded entire XHTML")
+end
 print(string.format("%s partial=%s load=%.1f render=%.1f first=%.1f cpu=%.1f peakKB=%d turn=%.1f pages=%d start=%d ink=%d",
     book,tostring(partial),loaded-before,rendered-loaded,first-started,first_cpu,first_peak,turn_ms,d:getPages(),startpage,dark))
 if finish then return finish() end

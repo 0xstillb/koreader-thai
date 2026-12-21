@@ -65,6 +65,11 @@ return function(d,r,config,case)
                 local before=os.getenv("LAZY") and d:getEpubImportStats()
                 if case=="tracked" or case=="handoff" then
                     assert(ui.grimmlink:applyRemoteProgress({fileFormat="EPUB",location=target,progress=target}))
+                    if case=="handoff" then
+                        local snapshot=ui.grimmlink:getCurrentProgressSnapshot("test-hash",doc.file,11,12)
+                        assert(snapshot.percentage==nil and snapshot.totalPages==nil and snapshot.currentPage==nil)
+                        assert(snapshot.location and snapshot.location:find("DocFragment",1,true))
+                    end
                 else
                     assert(r:onGotoXPointer(target))
                 end

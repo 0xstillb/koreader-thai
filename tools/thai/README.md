@@ -86,7 +86,28 @@ The reference run obtains real XPointers at pages 50, 300, the penultimate page 
 
 The absent, disabled and untracked cases have no plugin dependency. The handoff case invokes the plugin's apply function offline against an already partial layout. It is a test of the jump event only. A tracked session still uses exact pagination before the plugin starts. The upper bound on partial layouts detects accidental sequential layout, but does not measure ZIP reads or DOM imports.
 
-## Experimental deferred EPUB import
+## Build 8 reader policy
+
+Open an EPUB and select Settings → Document → EPUB lazy loading. The global preference applies on the next open. Automatic uses the deferred importer for eligible books with 500 or more separate spine files. On lowers this threshold to two. Off retains the original importer. Partial rendering must be enabled. A single XHTML file uses a bounded initial layout of eligible flat paragraphs and still imports the entire file.
+
+Metadata reads, legacy percentage resumes, reloads, unsupported streams, duplicate or nonlinear chapters and files above 1 MiB per chapter keep the original importer. Tracked GrimmLink books and unknown tracking status require exact pagination. An instance-level guard withholds page totals during partial layout if tracking changes. The plugin files are unchanged. Starting a search completes layout synchronously and restores the XPointer. The first such search can take several seconds.
+
+Android lookahead is zero below 256 MiB available or 1 GiB total, one below 512 MiB available or 2 GiB total, and two otherwise. Only small entries are prefetched. The worker imports up to 24 entries between pause checks. A broken chapter with no usable body receives an error paragraph and prevents saving the incomplete cache.
+
+Generate fresh fixtures including 50, 500 and 5000 chapters. Copy `ab.lua` and `ab.sh` with the other lab files. Run `sh ab.sh ab-run` and `sh lazy.sh lazy-run` in separate new cache directories. Use `PREFETCH=2` to exercise high-memory devices. The worker harness simulates Android suspend and resume, and early close uses the real reader close handler.
+
+### Signing updates on Windows
+
+The Android APK workflow exports aligned unsigned inputs. Download both architecture artifacts from a trusted run, keeping the artifact directories intact. Keep the original signing keystore on the signing machine and back it up privately. Run PowerShell 7 with the Android SDK and JDK installed.
+
+```powershell
+gh run download <run-id> --dir inputs
+./tools/thai/sign-update.ps1 -InputDirectory inputs -OutputDirectory signed
+```
+
+Use a fresh output directory. The script checks the pinned certificate, application id, version pair, architecture, alignment and signature schemes. Distribute the two signed APKs only after the script writes SHA256SUMS.txt. A regenerated debug keystore cannot update an existing installation.
+
+## Build 7 probe baseline
 
 Copy `lazy.sh` alongside the navigation scripts above. Use the generated `thai-5000.epub`, `thai-50.epub`, `anchor-500.epub` and `single-300.epub` under `books/`. Run `sh lazy.sh fresh-name` in the isolated directory. The final line must say `OK lazy import, fallback and worker cache`.
 

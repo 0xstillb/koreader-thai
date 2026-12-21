@@ -7,17 +7,25 @@ enum { PROT_READ=1, PROT_WRITE=2, MAP_SHARED=1, MAP_ANONYMOUS=32 };
 void *mmap(void *, size_t, int, int, int, long);
 int munmap(void *,size_t);
 int fork(void); void _exit(int); int waitpid(int,int*,int);
+int kill(int,int);
 ]]
 end
 local function nothing() end
 local function identity(v) return v end
 local modules = {
     ["ui/event"] = {new=function(_, name, value) return {name, value} end},
+    ["ui/uimanager"] = {unschedule=nothing},
     ["ui/widget/container/inputcontainer"] = {extend=function(_,v) return v end},
     ["ui/time"] = {s=identity, ms=function(n) return n/1000 end},
     device = {isAndroid=function() return true end,enableCPUCores=nothing},
     logger = {dbg=nothing, warn=print},
     ["ffi/util"] = {
+        isSubProcessDone=function(pid,wait)
+            return ffi.C.waitpid(pid,nil,wait and 0 or 1)==pid
+        end,
+        terminateSubProcess=function(pid)
+            assert(pid>0 and ffi.C.kill(pid,9)==0)
+        end,
         usleep=function(delay) return ffi.C.usleep(delay) end,
         runInSubProcess=function(fn)
             local pid = ffi.C.fork()
@@ -44,6 +52,7 @@ return function(d, book, xp, live)
     function doc:getPageCount() return d:getPages() end
     local ui = {document=doc}
     local rolling=setmetatable({ui=ui,partial_rerendering=true,xpointer=xp,updateBatteryState=nothing},{__index=Rolling})
+    ui.rolling=rolling
     local config = {has=function() return false end,readSetting=function() return "test-hash" end}
     local case=os.getenv("JUMP_CASE")
     if case and case~="tracked" and case~="handoff" then
@@ -66,6 +75,20 @@ return function(d, book, xp, live)
             rolling:onSuspend()
             assert(state[4] == 2)
             ffi.C.usleep(100000)
+            if os.getenv("EARLY_CLOSE") then
+                rolling._current_rerendering_pid=pid
+                rolling.xpointer=d:getXPointer()
+                ui.doc_settings={saveSetting=nothing}
+                for _,name in ipairs({"getEPubCFIFromXPointer","getCacheFilePath","hasCacheFile",
+                        "isBuiltDomStale","invalidateCacheFile"}) do
+                    doc[name]=function(_,...) return d[name](d,...) end
+                end
+                rolling:onCloseDocument()
+                assert(not rolling._current_rerendering_pid and state[3]==0)
+                d:close()
+                print("early close OK")
+                return
+            end
             rolling:onResume()
             assert(state[4] == 0)
             for i=1,300 do

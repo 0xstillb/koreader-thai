@@ -23,7 +23,7 @@ function New-SampleBook([int]$Count, [string]$Kind) {
         $body = [Text.StringBuilder]::new()
         $line = 'หญิงสาวชื่อสวีหว่านหันหน้าไปดูท้องฟ้า “เจ้าจะเดินทางไปเชียงใหม่หรือ” เฉินเกอไม่ตอบ เขาส่งกระบี่วิญญาณคืนให้ศิษย์พี่ เด็กๆกำลังเล่นอยู่ข้างบ้าน '
         if ($Kind -eq 'mixed') { $line += 'อ่านหนังสือ KOReader บน Kindle 第三章 日本語 English 100% ' }
-        if ($Kind -eq 'images') {
+        if ($Kind -eq 'images' -or $Kind -eq 'rich') {
             [void]$manifest.Append('<item id="pic" href="pic.svg" media-type="image/svg+xml"/>')
             Add-BookText 'pic.svg' '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><circle cx="300" cy="400" r="260"/></svg>'
             $line += '<img src="pic.svg" alt="circle"/>'
@@ -50,6 +50,9 @@ function New-SampleBook([int]$Count, [string]$Kind) {
             }
             [void]$nav.Append(('<li><a href="{0}.xhtml{1}">{0}</a></li>' -f $i,$anchor))
             $style = if ($Kind -eq 'styles') { '<style>p { margin-left: 2em; text-indent: 1em } h1 { text-align: right }</style>' } else { '' }
+            if ($Kind -eq 'rich') {
+                $style = '<style>body { margin: 2% } body p { text-indent: 1em } p:nth-child(3n) { font-weight: bold } p img { width: 1.5em; height: 2em } h1 { text-align: right; page-break-before: always }</style>'
+            }
             Add-BookText "$i.xhtml" ('<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="th"><head><title>{0}</title>{2}</head><body>{1}</body></html>' -f $i,$body,$style)
             [void]$body.Clear()
         }
@@ -67,3 +70,4 @@ New-SampleBook 500 'anchor'
 New-SampleBook 500 'dense'
 New-SampleBook 500 'broken'
 New-SampleBook 500 'styles'
+New-SampleBook 500 'rich'
