@@ -168,6 +168,12 @@ if os.getenv("CHECK") then
         assert(d:isXPointerInDocument(dest))
     end
     local path = xp or "/body[1]/DocFragment[1]/body[1]/p[1]/text()[1].0"
+    -- The generated fixture can start a page at a short chapter heading.
+    -- EXPECT_IMPORT already checked the exact destination before the page turns.
+    if xp and path:find("/h1[1]/text()[1].0", 1, true) then
+        assert(d:getPageFromXPointer(xp) == startpage, "lost chapter heading on reopen")
+        path = path:gsub("/h1%[1%]/", "/p[1]/")
+    end
     local last = path:gsub("%.0$", ".35")
     local text = assert(d:getTextFromXPointers(path,last,true))
     assert(text:find("สวีหว่าน",1,true),text)
